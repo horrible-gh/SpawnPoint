@@ -1,0 +1,84 @@
+name: Verify Linux build without Go
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/dist.sh'
+      - 'tools/ensure-go.sh'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/verify-build-bootstrap.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'tools/dist.sh'
+      - 'tools/ensure-go.sh'
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/verify-build-bootstrap.yml'
+permissions:
+  contents: read
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check shell syntax
+        run: |
+          for script in tools/dist.sh tools/ensure-go.sh tools/install-service.sh; do sh -n "$script"; done
+      - name: Build as non-root in clean Debian without Go
+        run: |
+          docker run --rm -i -v "$PWD:/source:ro" debian:bookworm-slim sh -se <<'CONTAINER'
+          apt-get update -qq
+          apt-get install -y --no-install-recommends ca-certificates curl git
+          useradd -m builder
+          mkdir /work
+          cp -R /source/. /work/
+          chown -R builder:builder /work
+          runuser -u builder -- sh -se <<'BUILDER'
+          cd /work
+          test "$(id -u)" != 0
+          ! command -v go
+
+          # A bad archive must not install or execute anything.
+          mkdir fakebin
+          cat > fakebin/curl <<'BAD_DOWNLOAD'
+          #!/bin/sh
+          while [ "$#" -gt 0 ]; do
+            if [ "$1" = --output ]; then shift; printf 'not a Go archive' > "$1"; exit 0; fi
+            shift
+          done
+          exit 1
+          BAD_DOWNLOAD
+          chmod +x fakebin/curl
+          if PATH="$PWD/fakebin:$PATH" sh tools/ensure-go.sh "$PWD" > bad-download.log 2>&1; then
+            echo 'An invalid archive was accepted' >&2
+            exit 1
+          fi
+          grep -F 'checksum verification failed' bad-download.log
+          test -z "$(find .tmp/toolchains -mindepth 1 -maxdepth 1 -print)"
+
+          # Real first installation, using the official archive and checksums.
+          sh tools/dist.sh
+          test -x dist/linux64/spawnpoint
+          cached="$PWD/.tmp/toolchains/go1.26.11-linux-$(dpkg --print-architecture)/bin/go"
+          test -x "$cached"
+          "$cached" version
+          # An older installed Go must not prevent reuse of the verified cache.
+          cat > fakebin/go <<'OLD_GO'
+          #!/bin/sh
+          [ "$1" = version ] || exit 1
+          echo 'go version go1.23.2 linux/amd64'
+          OLD_GO
+          chmod +x fakebin/go
+          resolved=$(PATH="$PWD/fakebin:$PATH" sh tools/ensure-go.sh "$PWD")
+          test "$resolved" = "$cached"
+          PATH="$PWD/fakebin:$PATH" sh tools/dist.sh 'custom output'
+          test -x 'custom output/linux64/spawnpoint'
+          # No repeated download: fakebin/curl still serves an invalid archive.
+          ! command -v go
+          BUILDER
+          CONTAINER

@@ -16,10 +16,7 @@ case "$out_dir" in
   *) output_root="$repo_root/$out_dir" ;;
 esac
 
-if ! command -v go >/dev/null 2>&1; then
-  echo "Go 1.26 or newer must be installed and on PATH." >&2
-  exit 1
-fi
+go_bin=$(sh "$script_dir/ensure-go.sh" "$repo_root")
 
 target_dir="$output_root/linux64"
 mkdir -p "$target_dir"
@@ -27,7 +24,7 @@ exe="$target_dir/spawnpoint"
 printf 'Building SpawnPoint for Linux x64...\n'
 (
   cd "$repo_root"
-  GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -buildvcs=false -o "$exe" ./cmd/spawnpoint
+  env -u GOROOT GOTOOLCHAIN=local GOOS=linux GOARCH=amd64 CGO_ENABLED=0 "$go_bin" build -trimpath -buildvcs=false -o "$exe" ./cmd/spawnpoint
 )
 if [ ! -x "$exe" ]; then
   echo "Build completed without an executable at $exe" >&2

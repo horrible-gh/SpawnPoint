@@ -53,7 +53,16 @@ sh ./tools/dist.sh
 ./dist/linux64/spawnpoint
 ```
 
-The shell script builds a static Linux amd64 executable at `dist/linux64/spawnpoint`. It requires Go 1.26+ but not Git tags or a C toolchain.
+The shell script builds a static Linux amd64 executable at `dist/linux64/spawnpoint`.
+It uses an installed compatible Go toolchain when available. On Linux amd64/arm64
+hosts without Go 1.26 or newer, it automatically downloads the pinned official Go
+1.26.11 archive, verifies its SHA-256 checksum, and extracts it into the ignored
+`.tmp/toolchains/` directory. No sudo or global PATH change is required.
+Subsequent builds reuse that toolchain. Downloads require trusted HTTPS access
+to go.dev/dl.google.com (and Go module servers), curl or wget, tar and sha256sum.
+The script still targets Linux amd64, even when cross-building on arm64.
+Windows source builds and non-Linux hosts still require a compatible installed Go.
+No Git tags or C toolchain are required.
 
 The server starts on `http://127.0.0.1:7527` by default:
 
@@ -293,7 +302,7 @@ sc.exe delete SpawnPoint
 
 ### Linux systemd service registration
 
-Register the Linux service under a **non-root** account with one command from the repository root (Go 1.26+ is required):
+Register the Linux service under a **non-root** account with one command from the repository root (the build script installs a compatible Go toolchain locally if needed):
 
 ```sh
 sudo sh ./tools/install-service.sh --start
