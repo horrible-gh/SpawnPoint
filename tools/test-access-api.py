@@ -5,6 +5,7 @@ import json
 import os
 import secrets
 import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -326,14 +327,98 @@ with tempfile.TemporaryDirectory(prefix='spawnpoint-access-') as work:
             admin.call('/api/access/admin', {'action': 'user.upsert', 'revision': admin.state()['revision'], 'user': duplicate}, expected=400)
             admin.call('/api/access/admin', {'action': 'user.upsert', 'revision': admin.state()['revision'], 'user': {'name': 'No login', 'role': 'viewer', 'auth': 'local', 'status': 'active', 'password': password}}, expected=400)
             native.call('/auth/login', {'method': 'os', 'login': os_user, 'password': os_password + '-wrong'}, expected=401)
-            execution = admin.call('/processes', {'cmd': 'whoami' if os.name == 'nt' else 'id -un', 'start': True, 'group_id': pg, 'run_as': {'mode': 'user', 'username': os_user, 'password': os_password}})
+        # Editing exercises the real HTTP gateway, encrypted runner persistence,
+        # and restart even without a native test account. Never launch synthetic
+        # credentials; CI additionally verifies launch under its isolated account.
+        live_execution = bool(os_user and os_password)
+        execution_user = os_user if live_execution else 'spdelegationtest'
+        execution_password = os_password if live_execution else 'Stored!' + secrets.token_hex(20)
+        execution = admin.call('/processes', {'cmd': 'whoami' if os.name == 'nt' else 'id -un',
+                               'start': live_execution, 'group_id': pg,
+                               'run_as': {'mode': 'user', 'username': execution_user, 'password': execution_password}})
+        eid = execution['process']['id']
+        if live_execution:
             check(execution['process']['status'] != 'failed', 'native run-as still launches behind the access gateway')
-            eid = execution['process']['id']
-            wait_for(lambda: os_user.lower() in admin.call('/processes/' + eid + '/logs').get('text', '').lower())
-            admin.admin('policy',target='group',id=pg,rules=allowed_rules)
-            manager.call('/processes/'+eid,{},'DELETE',expected=403)
-            check(not manager.call('/processes/'+eid)['process']['capabilities']['remove'],'saved OS identity is protected from manager deletion')
-            check(os_password.encode() not in (root / 'test.db').read_bytes(), 'OS password not persisted as plaintext')
+            wait_for(lambda: execution_user.lower() in admin.call('/processes/' + eid + '/logs').get('text', '').lower())
+        admin.admin('policy',target='group',id=pg,rules=allowed_rules)
+        manager.call('/processes/'+eid,{},'DELETE',expected=403)
+        check(not manager.call('/processes/'+eid)['process']['capabilities']['remove'],'saved OS identity is protected from manager deletion')
+        check(next(p for p in admin.state()['db']['processes'] if p['id'] == eid)['protected'],
+              'a new execution identity defaults to explicit protection')
+        # The same live credential may be delegated deliberately, without
+        # letting an editor change or receive that credential.
+        user_input['role'] = 'reference'
+        admin.admin('user.upsert', user=user_input)
+        ref.login('reference', password)
+        edit_token = admin.admin('token.create', name='delegated editor', owner=users['developer'], scope=pg,
+                                 level=3, create=False, expiry=expiry)['secret']
+        edit_api = Client(base); edit_api.bearer = edit_token
+        execution_cmd = 'whoami' if os.name == 'nt' else 'id -un'
+        execution_summary = execution['process']['run_as']
+
+        def saved_execution_identity():
+            with sqlite3.connect(root / 'test.db') as db:
+                return db.execute('SELECT run_as_json FROM runner_entry WHERE id=?', (eid,)).fetchone()[0]
+
+        saved_identity = saved_execution_identity()
+        check(bool(json.loads(saved_identity).get('sealed')), 'execution credential is stored encrypted')
+        edit_rules = {'g:' + ug: {'level': 3}}
+        admin.admin('policy', target='process', id=eid, rules={'g:' + ug: {'level': 2}})
+        protected_preview = admin.call('/api/access/preview', {'action': 'policy', 'target': 'process', 'id': eid,
+                                       'revision': admin.state()['revision'], 'rules': edit_rules})['impact']
+        check(protected_preview['gained'] == 0 and protected_preview['lost'] == 0,
+              'protected run-as process has no effective edit change from level two to three')
+        check(any(row['process'] == execution['process']['label'] and row['user'] == 'developer'
+                  and row['reason'] for row in protected_preview['blocked']),
+              'no-change preview explains the protection blocking requested editing')
+        admin.admin('policy', target='process', id=eid, rules=edit_rules)
+        for editor in [ref, dev, edit_api]:
+            check(not editor.call('/processes/' + eid)['process']['capabilities']['edit'],
+                  'saved edit grant remains limited by explicit protection')
+            editor.call('/processes/' + eid, {'cmd': execution_cmd}, 'PUT', expected=403)
+
+        admin.call('/processes/' + eid, {'cmd': execution_cmd, 'protected': False}, 'PUT')
+        check(not next(p for p in admin.state()['db']['processes'] if p['id'] == eid)['protected'],
+              'execution identity no longer forces the snapshot protection flag')
+        for name, editor in [('reference', ref), ('developer', dev), ('token', edit_api)]:
+            response = editor.call('/processes/' + eid, {'cmd': execution_cmd, 'label': 'delegated-' + name,
+                                   'env': {'DELEGATED_TEST': name}, 'auto_start': False}, 'PUT')
+            row = response['process']
+            check(response['persisted'] and row['capabilities']['edit'] and row['run_as'] == execution_summary,
+                  'explicitly delegated ' + name + ' edits and retains the execution identity')
+            check(row['env'] == {'DELEGATED_TEST': name} and saved_execution_identity() == saved_identity,
+                  'delegated ' + name + ' saves configuration without rewriting the encrypted credential')
+            check(set(row['run_as']) <= {'mode', 'username', 'domain', 'has_password'}
+                  and execution_password not in json.dumps(response) and 'sealed' not in json.dumps(response),
+                  'delegated ' + name + ' response never contains execution secrets')
+            editor.call('/processes/' + eid, {'cmd': execution_cmd, 'run_as': {'mode': 'service'}}, 'PUT', expected=403)
+            editor.call('/processes/' + eid, {'cmd': execution_cmd, 'protected': False}, 'PUT', expected=403)
+            editor.call('/processes/' + eid, {'cmd': execution_cmd, 'group_id': hidden,
+                        'revision': admin.state()['revision']}, 'PUT', expected=403)
+        viewer.call('/processes/' + eid, {'cmd': execution_cmd}, 'PUT', expected=403)
+        edit_api.call('/processes/' + private, {'cmd': execution_cmd}, 'PUT', expected=403)
+        edit_api.call('/processes/' + eid, {}, 'DELETE', expected=403)
+        if live_execution:
+            generation = edit_api.call('/processes/' + eid + '/logs').get('generation')
+            edit_api.call('/processes/' + eid + '/run', {})
+            wait_for(lambda: (log.get('generation') != generation and execution_user.lower() in log.get('text', '').lower())
+                     if (log := edit_api.call('/processes/' + eid + '/logs')) else False)
+            check(saved_execution_identity() == saved_identity, 'delegated run uses the unchanged saved credential')
+        admin.admin('process.meta', id=eid, protected=True)
+        for editor in [ref, dev, edit_api]:
+            editor.call('/processes/' + eid, {'cmd': execution_cmd}, 'PUT', expected=403)
+        admin.admin('process.meta', id=eid, protected=False)
+        admin.admin('policy', target='process', id=eid, rules={})
+        check(manager.call('/processes/' + eid)['process']['capabilities']['remove'],
+              'unprotected OS process honors the manager explicit delete grant')
+        direct = admin.call('/processes', {'cmd': execution_cmd, 'label': 'explicitly-delegated-at-create',
+                            'start': False, 'group_id': pg, 'protected': False,
+                            'run_as': {'mode': 'user', 'username': execution_user, 'password': execution_password}})['process']['id']
+        check(dev.call('/processes/' + direct)['process']['capabilities']['edit'],
+              'administrator may explicitly delegate an execution identity at creation')
+        manager.call('/processes/' + direct, {}, 'DELETE')
+        check(edit_token not in json.dumps(admin.state()), 'delegated token secret is absent from snapshots')
+        check(execution_password.encode() not in (root / 'test.db').read_bytes(), 'OS password not persisted as plaintext')
         # Audit/state must never expose local hashes, raw tokens or submitted passwords.
         snapshot = admin.state()
         public_json = json.dumps(snapshot)
@@ -358,6 +443,16 @@ with tempfile.TemporaryDirectory(prefix='spawnpoint-access-') as work:
         if os_user and os_password:
             check(native.call('/auth/me')['user']['id'] == native_id, 'alias-free OS identity and session survive restart')
             check(native.login(os_user, os_password, 'os')['user']['id'] == native_id, 'native login still works after restart')
+        row = edit_api.call('/processes/' + eid)['process']
+        check(row['capabilities']['edit'] and row['run_as'] == execution_summary
+              and saved_execution_identity() == saved_identity,
+              'explicit execution-account delegation and credential survive server restart')
+        check(not next(p for p in admin.state()['db']['processes'] if p['id'] == eid)['protected'],
+              'startup does not reprotect an explicitly delegated OS process')
+        manager.call('/processes/' + eid, {}, 'DELETE')
+        admin.call('/processes/' + eid, expected=404)
+        if not live_execution:
+            print('SKIP: native OS login/launch (no isolated test account); delegated editing and encrypted persistence were verified')
         print(f'PASS: {checks} real-server access-control checks; roles, groups, exceptions, batching, sessions, tokens, CSRF, redaction, audit and persistence')
     finally:
         if proc.poll() is None:

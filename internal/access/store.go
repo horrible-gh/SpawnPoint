@@ -80,15 +80,30 @@ func New(db *sql.DB, r Runner, next http.Handler, ui []byte, dbPath string) (*Ma
 	nextState, _ := cloneState(m.state)
 	changed := false
 	if r != nil {
+		legacyProtection := nextState.ProtectionVersion < protectionVersion
 		for _, p := range r.List() {
-			if _, ok := nextState.Processes[p.ID]; !ok {
-				nextState.Processes[p.ID] = ProcessMeta{PG: "pg-default", Overrides: map[string]Grant{}, Protected: p.RunAs != nil}
+			meta, exists := nextState.Processes[p.ID]
+			if !exists {
+				meta = ProcessMeta{PG: "pg-default", Overrides: map[string]Grant{}, Protected: p.RunAs != nil}
+			}
+			// Old policies implicitly protected every saved execution account, even
+			// when the checkbox was false. Preserve that effective restriction on
+			// upgrade; an administrator must explicitly clear it in the new version.
+			if legacyProtection && p.RunAs != nil {
+				meta.Protected = true
+			}
+			if !exists || meta.Protected != nextState.Processes[p.ID].Protected {
+				nextState.Processes[p.ID] = meta
 				changed = true
 			}
 		}
+		if legacyProtection {
+			nextState.ProtectionVersion = protectionVersion
+			changed = true
+		}
 	}
 	if changed {
-		if err = m.commit(nextState, "system", "프로세스 이관", "기존 프로세스", "관리자 전용으로 이관"); err != nil {
+		if err = m.commit(nextState, "system", "프로세스 이관", "기존 프로세스", "기존 실행 계정 보호 유지·미등록 프로세스 이관"); err != nil {
 			return nil, err
 		}
 	}

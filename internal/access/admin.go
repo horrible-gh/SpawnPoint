@@ -485,9 +485,12 @@ func (m *Manager) applyAdmin(s *State, in AdminInput, secret *string) (action, t
 			if in.Clear {
 				p.Overrides = map[string]Grant{}
 			}
+			if in.Protected != nil {
+				p.Protected = *in.Protected
+			}
 			s.Processes[id] = p
 		}
-		return "프로세스 일괄 변경", fmt.Sprintf("%d개", len(in.IDs)), "그룹 이동·예외 정책 원자적 적용", nil
+		return "프로세스 일괄 변경", fmt.Sprintf("%d개", len(in.IDs)), "그룹 이동·예외·보호 설정 원자적 적용", nil
 	case "process.meta":
 		if _, ok := m.runner.Get(in.ID); !ok {
 			return bad("프로세스가 없습니다")
@@ -551,7 +554,9 @@ func (m *Manager) applyAdmin(s *State, in AdminInput, secret *string) (action, t
 }
 func (m *Manager) impact(before, after *State) map[string]any {
 	rows := []map[string]any{}
+	blocked := []map[string]any{}
 	gained, lost, changedRows := 0, 0, 0
+	blockedRows := 0
 	for _, p := range m.runner.List() {
 		for _, u := range after.Users {
 			old := evaluate(before, before.user(u.ID), p.ID, p.RunAs != nil)
@@ -577,9 +582,26 @@ func (m *Manager) impact(before, after *State) map[string]any {
 			if (up != "" || down != "") && len(rows) < 500 {
 				rows = append(rows, map[string]any{"user": u.Login, "process": p.Label, "gained": strings.TrimSpace(up), "lost": strings.TrimSpace(down)})
 			}
+			// Explain a requested grant change that protection masks. Comparing
+			// the resolved grants avoids blaming protection when a per-process
+			// exception, direct user rule or role already prevents the change.
+			if !active(&u) || admin(&u) {
+				continue
+			}
+			oldMeta, nextMeta := before.meta(p.ID), after.meta(p.ID)
+			oldGrant, _ := groupGrant(before.user(u.ID), before.group(oldMeta.PG), oldMeta.Overrides)
+			nextGrant, _ := groupGrant(&u, after.group(nextMeta.PG), nextMeta.Overrides)
+			editBlocked := (oldGrant.Level >= 3) != (nextGrant.Level >= 3) && old.Edit == now.Edit
+			removeBlocked := oldGrant.Remove != nextGrant.Remove && old.Remove == now.Remove
+			if (editBlocked || removeBlocked) && (before.processProtected(p.ID, p.RunAs != nil) || after.processProtected(p.ID, p.RunAs != nil)) {
+				blockedRows++
+				if len(blocked) < 500 {
+					blocked = append(blocked, map[string]any{"user": u.Login, "process": p.Label, "reason": "편집·삭제 보호"})
+				}
+			}
 		}
 	}
-	return map[string]any{"gained": gained, "lost": lost, "rows": rows, "truncated": changedRows > 500, "revision": m.revision}
+	return map[string]any{"gained": gained, "lost": lost, "rows": rows, "truncated": changedRows > 500, "blocked": blocked, "blocked_truncated": blockedRows > 500, "revision": m.revision}
 }
 func (m *Manager) snapshot(p Principal) (map[string]any, error) {
 	u := m.currentPrincipal(p)
@@ -623,7 +645,7 @@ func (m *Manager) snapshot(p Principal) (map[string]any, error) {
 		}
 		meta := m.state.meta(v.ID)
 		visibleGroups[meta.PG] = true
-		row := map[string]any{"id": v.ID, "name": v.Label, "pg": meta.PG, "sort_order": meta.SortOrder, "status": v.Status, "pid": v.PID, "uptime": "—", "auto": v.AutoStart, "protected": meta.Protected || v.RunAs != nil, "overrides": map[string]Grant{}, "guest": meta.Guest, "env": map[string]string{}, "cmd": "", "cwd": "", "account": "Service account", "capabilities": cap, "error": ""}
+		row := map[string]any{"id": v.ID, "name": v.Label, "pg": meta.PG, "sort_order": meta.SortOrder, "status": v.Status, "pid": v.PID, "uptime": "—", "auto": v.AutoStart, "protected": m.state.processProtected(v.ID, v.RunAs != nil), "overrides": map[string]Grant{}, "guest": meta.Guest, "env": map[string]string{}, "cmd": "", "cwd": "", "account": "Service account", "capabilities": cap, "error": ""}
 		if v.Status == runnerRunning && v.StartedAt != nil {
 			row["uptime"] = m.now().Sub(*v.StartedAt).Truncate(time.Second).String()
 		}

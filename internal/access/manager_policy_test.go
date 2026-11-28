@@ -34,7 +34,7 @@ func TestManagerLifecycleRoleMatrix(t *testing.T) {
 								s.Processes["p"] = p
 								cap := evaluate(&s, s.user(role), "p", specific)
 								wantCreate := role == "admin" || ((role == "developer" || role == "manager") && level > 0 && create)
-								wantRemove := role == "admin" || (role == "manager" && level > 0 && remove && !protected && !specific)
+								wantRemove := role == "admin" || (role == "manager" && level > 0 && remove && !protected)
 								if cap.Create != wantCreate || cap.Remove != wantRemove {
 									t.Fatalf("cap=%+v want create=%t remove=%t", cap, wantCreate, wantRemove)
 								}
@@ -129,7 +129,8 @@ func TestManagerDeleteEnforcedBeforeRunnerSideEffects(t *testing.T) {
 		{"allowed", "manager", true, false, false, false, true, 200},
 		{"no_grant", "manager", false, false, false, false, true, 403},
 		{"protected", "manager", true, true, false, false, true, 403},
-		{"execution_identity", "manager", true, false, true, false, true, 403},
+		{"delegated_execution_identity", "manager", true, false, true, false, true, 200},
+		{"protected_execution_identity", "manager", true, true, true, false, true, 403},
 		{"developer", "developer", true, false, false, false, true, 403},
 		{"reference", "reference", true, false, false, false, true, 403},
 		{"viewer", "viewer", true, false, false, false, true, 403},

@@ -213,6 +213,7 @@ func (m *Manager) filterProcess(p Principal, row map[string]any) bool {
 	}
 	meta := m.state.meta(id)
 	row["group_id"] = meta.PG
+	row["protected"] = m.state.processProtected(id, specific)
 	row["capabilities"] = cap
 	if p.Guest() {
 		for k := range row {
@@ -341,7 +342,7 @@ func (m *Manager) createProcess(w http.ResponseWriter, r *http.Request, p Princi
 	next, _ := cloneState(m.state)
 	protected := info.RunAs != nil
 	if in.Protected != nil {
-		protected = protected || *in.Protected
+		protected = *in.Protected
 	}
 	next.Processes[info.ID] = ProcessMeta{PG: in.PG, Protected: protected, Overrides: map[string]Grant{}}
 	if e = m.commit(next, m.actor(p), "프로세스 생성", info.ID, "권한 상속 후 등록"); e != nil {
@@ -379,6 +380,15 @@ func (m *Manager) editProcess(w http.ResponseWriter, r *http.Request, p Principa
 		return
 	}
 	meta := m.state.meta(id)
+	protected := m.state.processProtected(id, info.RunAs != nil)
+	if in.Protected != nil {
+		protected = *in.Protected
+	} else if identity != nil && identity.Mode == "user" && info.RunAs == nil {
+		// Adding a saved execution identity is protected by default. Clearing
+		// protection must be an explicit administrator choice.
+		protected = true
+	}
+	protectionChanging := protected != m.state.processProtected(id, info.RunAs != nil)
 	moving := in.PG != "" && in.PG != meta.PG
 	// A preview is read-only. Require its policy revision at save time, before
 	// touching the command or credentials. Non-admins and scoped API tokens may
@@ -400,10 +410,10 @@ func (m *Manager) editProcess(w http.ResponseWriter, r *http.Request, p Principa
 			fail(w, 400, "이동할 그룹이 없습니다")
 			return
 		}
-		if m.state.Settings.Reauth && m.now().Unix()-p.AuthAt > 600 {
-			send(w, 403, map[string]any{"ok": false, "error": map[string]string{"code": "reauth_required", "message": "민감한 변경을 위해 비밀번호를 다시 확인하세요"}})
-			return
-		}
+	}
+	if (moving || protectionChanging) && m.state.Settings.Reauth && m.now().Unix()-p.AuthAt > 600 {
+		send(w, 403, map[string]any{"ok": false, "error": map[string]string{"code": "reauth_required", "message": "민감한 변경을 위해 비밀번호를 다시 확인하세요"}})
+		return
 	}
 	payload := map[string]any{"cmd": in.Cmd, "label": in.Label, "cwd": "", "env": in.Env}
 	if in.Cwd != nil {
@@ -426,13 +436,29 @@ func (m *Manager) editProcess(w http.ResponseWriter, r *http.Request, p Principa
 		fail(w, 503, "감사 기록 저장 실패")
 		return
 	}
+	// Persist protection before publishing a new/changed execution credential.
+	// If credential persistence then fails, retaining protection is intentional:
+	// neither a partial save nor a restart may expose an unprotected identity.
+	if identity != nil && identity.Mode == "user" && protected && !meta.Protected {
+		next, err := cloneState(m.state)
+		if err != nil {
+			fail(w, 503, "실행 계정 보호를 저장하지 못했습니다. 설정을 변경하지 않았습니다")
+			return
+		}
+		meta.Protected = true
+		next.Processes[id] = meta
+		if err = m.commit(next, u.Login, "프로세스 보호 설정", id, "실행 계정 변경 전 편집·삭제 보호"); err != nil {
+			fail(w, 503, "실행 계정 보호를 저장하지 못했습니다. 설정을 변경하지 않았습니다")
+			return
+		}
+	}
 	c, out := m.delegate(rr, p)
 	if c.code == 200 && out != nil {
 		if saved, ok := out["persisted"].(bool); ok && !saved {
 			fail(w, 503, "설정을 디스크에 저장하지 못했습니다. 재시작하지 않았습니다")
 			return
 		}
-		if moving || in.Protected != nil {
+		if moving || meta.Protected != protected {
 			next, err := cloneState(m.state)
 			if err != nil {
 				fail(w, 503, "명령은 저장되었으나 그룹·보호 설정을 저장하지 못했습니다. 재시작하지 않았습니다")
@@ -443,9 +469,7 @@ func (m *Manager) editProcess(w http.ResponseWriter, r *http.Request, p Principa
 				action, detail = "프로세스 그룹 이동", meta.PG+" -> "+in.PG
 				meta.PG = in.PG
 			}
-			if in.Protected != nil {
-				meta.Protected = *in.Protected
-			}
+			meta.Protected = protected
 			// Move only the group binding. Preserve per-process overrides,
 			// public visibility and the execution identity.
 			next.Processes[id] = meta

@@ -29,6 +29,27 @@ The API uses additive `run_as`: `{ "mode": "service" }` or
 only `mode`, `username`, optional `domain`, and `has_password`—never the credential.
 `GET /runtime` reports the server OS, service account, and current availability.
 
+### Delegated editing
+
+An execution account and edit/delete protection are independent. New specific-user
+processes are protected by default. An administrator can explicitly turn protection
+off and grant edit access, allowing authorized users and scoped level-3 API tokens
+to update the command, working directory, environment and other ordinary settings.
+This delegates the ability to change commands executed as that OS account; the editor
+shows this consequence when protection is off. Changing protection follows the
+configured sensitive-action reauthentication policy.
+
+Delegated updates must omit `run_as` and `protected`. The existing encrypted credential
+is retained, and its password is never returned. Changing execution credentials,
+protection or process groups remains administrator-only. The existing trusted-transport
+requirement for identity-bearing process updates still applies. Manager deletion also
+requires an explicit delete grant and disabled protection; API tokens cannot delete.
+
+On first upgrade, existing specific-user processes retain protection even if an older
+stored flag was false: the prior implicit restriction becomes explicit protection.
+An administrator's subsequent opt-out persists across restarts. Existing ACLs and
+credentials are preserved.
+
 ## Windows
 
 The existing installer continues to run SpawnPoint as **LocalService**. No service

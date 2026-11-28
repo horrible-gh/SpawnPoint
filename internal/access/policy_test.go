@@ -33,7 +33,7 @@ func TestRolePermissionMatrix(t *testing.T) {
 						}
 						wantView := top >= 1
 						wantRun := top >= 2
-						wantEdit := top >= 3 && !protect && !identity
+						wantEdit := top >= 3 && !protect
 						wantCreate := role == "developer" && level > 0
 						if role == "admin" {
 							wantView = true
@@ -102,8 +102,8 @@ func TestTokenCannotEditProtectedOrEscapeScope(t *testing.T) {
 	s := fixturePolicy()
 	m := &Manager{state: s, now: time.Now}
 	p := Principal{UserID: "admin", Version: 1, Token: &Token{Scope: "pg-default", Level: 3, Create: true}}
-	if m.capabilities(p, "p", true).Edit {
-		t.Fatal("token changed privileged command")
+	if !m.capabilities(p, "p", true).Edit {
+		t.Fatal("token cannot edit explicitly unprotected execution identity")
 	}
 	meta := s.Processes["p"]
 	meta.Protected = true

@@ -73,13 +73,19 @@ type Token struct {
 	Hash    string `json:"hash,omitempty"`
 	Version int    `json:"version"`
 }
+
+// protectionVersion distinguishes legacy implicit run-as protection from an
+// administrator's explicit protection choice. Migration never grants access.
+const protectionVersion = 1
+
 type State struct {
-	Users         []User                 `json:"users"`
-	UserGroups    []UserGroup            `json:"userGroups"`
-	ProcessGroups []ProcessGroup         `json:"processGroups"`
-	Processes     map[string]ProcessMeta `json:"processMeta"`
-	Settings      Settings               `json:"settings"`
-	Tokens        []Token                `json:"tokens"`
+	ProtectionVersion int                    `json:"protectionVersion,omitempty"`
+	Users             []User                 `json:"users"`
+	UserGroups        []UserGroup            `json:"userGroups"`
+	ProcessGroups     []ProcessGroup         `json:"processGroups"`
+	Processes         map[string]ProcessMeta `json:"processMeta"`
+	Settings          Settings               `json:"settings"`
+	Tokens            []Token                `json:"tokens"`
 }
 type Capabilities struct {
 	Level  int    `json:"level"`
@@ -144,7 +150,7 @@ func contextRequest(r *http.Request, p Principal) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), contextKey{}, p))
 }
 func defaultState() State {
-	return State{Users: []User{}, UserGroups: []UserGroup{}, ProcessGroups: []ProcessGroup{{ID: "pg-default", Name: "기존 프로세스", Desc: "관리자가 그룹 권한을 부여하기 전까지 비공개", Rules: map[string]Grant{}}}, Processes: map[string]ProcessMeta{}, Settings: Settings{OSLogin: true, LocalLogin: true, Session: "60", Reauth: true, Lockout: true}, Tokens: []Token{}}
+	return State{ProtectionVersion: protectionVersion, Users: []User{}, UserGroups: []UserGroup{}, ProcessGroups: []ProcessGroup{{ID: "pg-default", Name: "기존 프로세스", Desc: "관리자가 그룹 권한을 부여하기 전까지 비공개", Rules: map[string]Grant{}}}, Processes: map[string]ProcessMeta{}, Settings: Settings{OSLogin: true, LocalLogin: true, Session: "60", Reauth: true, Lockout: true}, Tokens: []Token{}}
 }
 func (s *State) user(id string) *User {
 	for i := range s.Users {
@@ -168,6 +174,13 @@ func (s *State) meta(id string) ProcessMeta {
 	}
 	return ProcessMeta{PG: "pg-default", Overrides: map[string]Grant{}}
 }
+
+// processProtected remains fail closed until legacy run-as protection has been
+// persisted. Current policies use only the administrator-controlled flag.
+func (s *State) processProtected(id string, specificAccount bool) bool {
+	return s.meta(id).Protected || (specificAccount && s.ProtectionVersion < protectionVersion)
+}
+
 func active(u *User) bool { return u != nil && u.Status == "active" }
 func admin(u *User) bool  { return active(u) && u.Role == "admin" }
 func validRole(role string) bool {

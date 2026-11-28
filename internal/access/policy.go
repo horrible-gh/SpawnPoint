@@ -66,9 +66,13 @@ func evaluate(s *State, u *User, id string, specificAccount bool) Capabilities {
 	}
 	grant, source := groupGrant(u, g, p.Overrides)
 	base, _ := groupGrant(u, g, nil)
-	// A saved execution credential is always protected, independent of the UI
-	// checkbox. Editing a command is delegation of the execution account itself.
-	return Capabilities{Level: grant.Level, Raw: grant.Level, View: grant.Level >= 1, Logs: grant.Level >= 1, Run: grant.Level >= 2, Edit: grant.Level >= 3 && !p.Protected && !specificAccount, Create: base.Create, Remove: grant.Remove && !p.Protected && !specificAccount, Source: source}
+	// Editing delegates the existing execution identity. Administrators opt in by
+	// clearing protection; the account and credentials remain administrator-only.
+	protected := s.processProtected(id, specificAccount)
+	if protected && (grant.Level >= 3 || grant.Remove) {
+		source += " · 편집·삭제 보호"
+	}
+	return Capabilities{Level: grant.Level, Raw: grant.Level, View: grant.Level >= 1, Logs: grant.Level >= 1, Run: grant.Level >= 2, Edit: grant.Level >= 3 && !protected, Create: base.Create, Remove: grant.Remove && !protected, Source: source}
 }
 func (m *Manager) capabilities(p Principal, id string, specific bool) Capabilities {
 	c := evaluate(&m.state, m.state.user(p.UserID), id, specific)
@@ -81,7 +85,7 @@ func (m *Manager) capabilities(p Principal, id string, specific bool) Capabiliti
 		c.View = c.View && t.Level >= 1
 		c.Logs = c.Logs && t.Level >= 1
 		c.Run = c.Run && t.Level >= 2
-		c.Edit = c.Edit && t.Level >= 3 && !specific && !m.state.meta(id).Protected
+		c.Edit = c.Edit && t.Level >= 3 && !m.state.processProtected(id, specific)
 		c.Create = c.Create && t.Create
 		c.Remove = false
 	}
