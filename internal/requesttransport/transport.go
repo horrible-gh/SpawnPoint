@@ -3,14 +3,49 @@
 package requesttransport
 
 import (
+	"context"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
 )
 
 const proxySetting = "SPAWNPOINT_TRUST_LOOPBACK_PROXY"
+
+type trustedProxyKey struct{}
+
+// WithTrustedProxies snapshots whether this request's actual socket peer is
+// covered by the administrator's current policy. Forwarded client addresses
+// never participate in this decision. The context marker is not HTTP input.
+func WithTrustedProxies(r *http.Request, peers []netip.Prefix) *http.Request {
+	peerAddress, err := netip.ParseAddrPort(r.RemoteAddr)
+	trusted := false
+	if err == nil {
+		ip := peerAddress.Addr().Unmap().WithZone("")
+		for _, peer := range peers {
+			if peer.Contains(ip) {
+				trusted = true
+				break
+			}
+		}
+	}
+	return r.WithContext(context.WithValue(r.Context(), trustedProxyKey{}, trusted))
+}
+
+// LoopbackMode describes the built-in policy without exposing environment
+// configuration to the UI. Explicit remote proxy settings are independent.
+func LoopbackMode() string {
+	switch strings.TrimSpace(os.Getenv(proxySetting)) {
+	case "", "auto":
+		return "auto"
+	case "1":
+		return "legacy"
+	default:
+		return "disabled"
+	}
+}
 
 func loopback(s string) bool {
 	host, _, err := net.SplitHostPort(s)
@@ -71,10 +106,13 @@ func validForwardedFor(r *http.Request) bool {
 	return true
 }
 
-// HTTPS recognizes direct TLS or a same-machine reverse proxy. With no setting,
+// HTTPS recognizes direct TLS, a same-machine reverse proxy, or an explicitly
+// registered remote proxy. With no loopback setting,
 // the complete Caddy-style tuple is required: one https scheme, the original
 // Host unchanged, and valid client-IP metadata. The actual socket peer MUST be
-// loopback; LAN/remote peers cannot turn HTTP into HTTPS with forged headers.
+// loopback or match the administrator's policy; unregistered peers cannot turn
+// HTTP into HTTPS with forged headers. Registered remote peers always require
+// the complete tuple, regardless of the legacy loopback setting.
 //
 // This deliberately trusts local OS processes, not untrusted local tenants.
 // The reverse proxy must overwrite these headers (Caddy does by default).
@@ -84,24 +122,27 @@ func HTTPS(r *http.Request) bool {
 	if r.TLS != nil {
 		return true
 	}
-	if !loopback(r.RemoteAddr) {
-		return false
-	}
-	mode := strings.TrimSpace(os.Getenv(proxySetting))
-	if mode != "" && mode != "auto" && mode != "1" {
+	legacy := false
+	if loopback(r.RemoteAddr) {
+		mode := LoopbackMode()
+		if mode == "disabled" {
+			return false
+		}
+		legacy = mode == "legacy"
+	} else if trusted, _ := r.Context().Value(trustedProxyKey{}).(bool); !trusted {
 		return false
 	}
 	proto, ok := scalar(r, "X-Forwarded-Proto")
 	if !ok || proto != "https" {
 		return false
 	}
-	if mode != "1" || len(r.Header.Values("X-Forwarded-Host")) != 0 {
+	if !legacy || len(r.Header.Values("X-Forwarded-Host")) != 0 {
 		host, valid := scalar(r, "X-Forwarded-Host")
 		if !valid || !strings.EqualFold(host, r.Host) {
 			return false
 		}
 	}
-	if mode != "1" || len(r.Header.Values("X-Forwarded-For")) != 0 {
+	if !legacy || len(r.Header.Values("X-Forwarded-For")) != 0 {
 		if !validForwardedFor(r) {
 			return false
 		}

@@ -6,6 +6,7 @@ import (
 	"context"
 	"database/sql"
 	"net/http"
+	"net/netip"
 	"spawnpoint/internal/runas"
 	"spawnpoint/internal/runner"
 	"sync"
@@ -61,6 +62,12 @@ type Settings struct {
 	Reauth     bool   `json:"reauth"`
 	Lockout    bool   `json:"lockout"`
 }
+type TrustedProxy struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Address string `json:"address"`
+	Enabled bool   `json:"enabled"`
+}
 type Token struct {
 	ID      string `json:"id"`
 	Name    string `json:"name"`
@@ -86,6 +93,7 @@ type State struct {
 	Processes         map[string]ProcessMeta `json:"processMeta"`
 	Settings          Settings               `json:"settings"`
 	Tokens            []Token                `json:"tokens"`
+	TrustedProxies    []TrustedProxy         `json:"trustedProxies"`
 }
 type Capabilities struct {
 	Level  int    `json:"level"`
@@ -127,6 +135,7 @@ type Manager struct {
 	next        http.Handler
 	ui          []byte
 	state       State
+	proxyPeers  []netip.Prefix // immutable between successful policy commits
 	revision    int64
 	setupToken  string
 	setupPath   string
@@ -150,7 +159,7 @@ func contextRequest(r *http.Request, p Principal) *http.Request {
 	return r.WithContext(context.WithValue(r.Context(), contextKey{}, p))
 }
 func defaultState() State {
-	return State{ProtectionVersion: protectionVersion, Users: []User{}, UserGroups: []UserGroup{}, ProcessGroups: []ProcessGroup{{ID: "pg-default", Name: "기존 프로세스", Desc: "관리자가 그룹 권한을 부여하기 전까지 비공개", Rules: map[string]Grant{}}}, Processes: map[string]ProcessMeta{}, Settings: Settings{OSLogin: true, LocalLogin: true, Session: "60", Reauth: true, Lockout: true}, Tokens: []Token{}}
+	return State{ProtectionVersion: protectionVersion, Users: []User{}, UserGroups: []UserGroup{}, ProcessGroups: []ProcessGroup{{ID: "pg-default", Name: "기존 프로세스", Desc: "관리자가 그룹 권한을 부여하기 전까지 비공개", Rules: map[string]Grant{}}}, Processes: map[string]ProcessMeta{}, Settings: Settings{OSLogin: true, LocalLogin: true, Session: "60", Reauth: true, Lockout: true}, Tokens: []Token{}, TrustedProxies: []TrustedProxy{}}
 }
 func (s *State) user(id string) *User {
 	for i := range s.Users {

@@ -1,0 +1,51 @@
+name: Verify trusted proxies
+
+on:
+  pull_request:
+    paths:
+      - 'internal/access/**'
+      - 'internal/requesttransport/**'
+      - 'internal/httpapi/**'
+      - 'internal/webui/**'
+      - 'tools/test-trusted-proxies.py'
+      - 'tools/test-caddy-https.py'
+      - '.github/workflows/verify-trusted-proxies.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regression and transport race checks
+        run: |
+          go test ./...
+          go test -race ./internal/requesttransport ./internal/access ./internal/httpapi
+      - name: Build Linux and Windows executables
+        run: |
+          mkdir -p dist/trusted-proxies
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-linux-amd64 ./cmd/spawnpoint
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-linux-arm64 ./cmd/spawnpoint
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-windows-amd64.exe ./cmd/spawnpoint
+      - name: Actual remote Caddy proxy and saved policy
+        run: python3 -B tools/test-trusted-proxies.py dist/trusted-proxies/spawnpoint-linux-amd64 --download-caddy
+      - name: Existing local Caddy regression
+        run: python3 -B tools/test-caddy-https.py dist/trusted-proxies/spawnpoint-linux-amd64 --download-caddy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spawnpoint-trusted-proxies
+          path: dist/trusted-proxies/*
+          retention-days: 14

@@ -71,6 +71,10 @@ func New(db *sql.DB, r Runner, next http.Handler, ui []byte, dbPath string) (*Ma
 	if err = validateState(&m.state); err != nil {
 		return nil, fmt.Errorf("invalid access policy: %w", err)
 	}
+	m.proxyPeers, err = proxyPrefixes(m.state.TrustedProxies)
+	if err != nil {
+		return nil, fmt.Errorf("invalid trusted proxy policy: %w", err)
+	}
 	if len(m.state.Users) == 0 {
 		if err = m.loadSetupToken(); err != nil {
 			// OS-admin bootstrap remains usable if the optional token file cannot be created.
@@ -175,6 +179,10 @@ func (m *Manager) commit(s State, actor, action, target, detail string) error {
 	if err := validateState(&s); err != nil {
 		return err
 	}
+	peers, err := proxyPrefixes(s.TrustedProxies)
+	if err != nil {
+		return err
+	}
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
@@ -202,6 +210,7 @@ func (m *Manager) commit(s State, actor, action, target, detail string) error {
 		return err
 	}
 	m.state = s
+	m.proxyPeers = peers
 	m.revision++
 	return nil
 }
