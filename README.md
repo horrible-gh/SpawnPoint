@@ -7,9 +7,17 @@ SpawnPoint is a lightweight service for creating uniquely identified task instan
 ## 사용자·권한 관리 (feature/access-control)
 
 OS 계정 / SpawnPoint 계정 로그인, 관리자·사용자·그룹·프로세스 권한 관리가 추가되었습니다.
-첫 실행 시 `<SPAWNPOINT_DB_PATH>.setup-token`으로 관리자를 생성하세요. 기존 프로세스/자동 시작은 유지됩니다.
+첫 실행 시 로그인 화면의 OS 관리자 인증 또는 서버 로컬의 `sudo ./spawnpoint admin init`
+(Windows는 관리자 권한 PowerShell의 `.\spawnpoint.exe admin init`)으로 관리자를 생성하세요.
+기존 프로세스/자동 시작은 유지됩니다.
 **기존 무범위 API 토큰은 인증 우회에 사용할 수 없습니다. 연동은 새 사용자·그룹 범위 토큰으로 전환해야 합니다.**
 설정, 권한 모델, 제한 사항 및 업그레이드는 [접근 관리 문서](docs/access-control.md)를 참고하세요.
+
+다른 서버의 Caddy를 사용하는 경우 SpawnPoint 서버에서
+`sudo /opt/spawnpoint/spawnpoint proxy add --name "Storage" --address <Caddy-서버-IP>`로
+프록시를 등록합니다. GUI 로그인 없이 최초 등록·복구할 수 있으며 **관리자 → 인증·보안 →
+신뢰 프록시**에서도 같은 목록을 관리합니다. 설정은 SQLite에 저장되고 재시작 없이 적용됩니다.
+최초 등록과 복구는 [신뢰 프록시 설정](docs/trusted-proxies.md)을 참고하세요.
 
 ## Features
 

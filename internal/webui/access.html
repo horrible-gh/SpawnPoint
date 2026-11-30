@@ -133,6 +133,8 @@ dialog{padding:0;color:var(--text);border:1px solid #414e5e;background:var(--sur
 @media(max-width:760px){.page.process-page{height:calc(100dvh - 57px);padding-bottom:12px}.log-dock>.log-head{gap:6px;padding:9px 11px}.log-dock>.log-body{padding:10px 12px}}
 @media(max-height:480px){.page.process-page{height:auto;min-height:445px;overflow:visible}.process-workspace{min-height:280px}}
 .process-access-list{max-height:220px;overflow-y:auto}.process-access-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--edge);font-size:11px}.process-access-row>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.process-access-row>div{flex:none;text-align:right}.process-access-row small{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:10px;margin-top:5px;color:#dec18c}.process-access-row small .ico{width:11px;height:11px}
+.trusted-proxy-table{min-width:650px}.trusted-proxy-table .proxy-name{max-width:260px;white-space:normal;overflow-wrap:anywhere}.trusted-proxy-table .proxy-name strong{font-size:12px;color:var(--text);font-weight:600}.trusted-proxy-table .proxy-address{font-size:11px}.trusted-proxy-table .proxy-actions{display:flex;justify-content:flex-end;gap:7px}.trusted-proxy-table th:last-child{text-align:right}.trusted-proxy-table .proxy-actions [data-act="delete-proxy"]:hover{color:var(--red);border-color:#71404a}.proxy-intro{padding:16px 20px;font-size:11px;color:var(--secondary);line-height:1.8}.proxy-footer{flex-wrap:wrap}.proxy-footer .hint:last-child{margin-left:auto}.proxy-editor .field+.field{margin-top:18px}.proxy-editor .check-pill{display:inline-flex;margin-top:18px}.proxy-empty{padding:20px;color:var(--muted);font-size:11px;border-top:1px solid var(--edge);line-height:1.8}.proxy-empty strong{display:block;color:var(--secondary);font-weight:550}.proxy-policy .setting-row{align-items:flex-start}.proxy-policy .badge{margin-top:2px}.proxy-confirm-target{display:grid;gap:4px;margin-bottom:16px;padding:12px 14px;background:#101923;border:1px solid var(--edge);border-radius:7px;overflow-wrap:anywhere}.proxy-confirm-target strong{color:var(--text);font-size:12px}.proxy-confirm-target .mono{color:var(--secondary);font-size:11px}.proxy-current-warning{margin-top:18px}.proxy-policy .notice{margin-top:18px}
+@media(max-width:760px){.proxy-intro,.proxy-empty{padding:14px}.proxy-footer{align-items:flex-start;gap:5px}.proxy-footer .hint:last-child{margin-left:0;width:100%}.proxy-policy .setting-row{gap:12px}}
 </style>
 </head><body>
 
@@ -152,6 +154,66 @@ dialog{padding:0;color:var(--text);border:1px solid #414e5e;background:var(--sur
    Source strings remain Korean to preserve existing API behavior; translations
    are applied only to UI nodes and visible labels. */
 const I18N = {
+ '신뢰 프록시':['Trusted proxies','信頼するプロキシ'],
+ '로그인 방식, 공개 범위, 실행 계정, API 접근 및 신뢰 프록시를 관리합니다.':['Manage sign-in methods, public access, execution accounts, API access, and trusted proxies.','ログイン方式、公開範囲、実行アカウント、APIアクセス、信頼するプロキシを管理します。'],
+ '신뢰할 수 있는 리버스 프록시':['Trusted reverse proxies','信頼するリバースプロキシ'],
+ '등록된 프록시의 실제 연결 IP를 확인하여 HTTPS 전달 정보를 신뢰합니다. 등록되지 않은 원격 프록시의 전달 정보는 신뢰하지 않습니다.':['HTTPS forwarding information is trusted only when the actual connection comes from a registered proxy. Unregistered remote proxies are not trusted.','実際の接続元IPが登録されたプロキシに一致するときのみHTTPSの転送情報を信頼します。未登録のリモートプロキシの転送情報は信頼しません。'],
+ '프록시 추가':['Add proxy','プロキシを追加'],
+ '프록시 편집':['Edit proxy','プロキシを編集'],
+ '프록시 삭제':['Delete proxy','プロキシを削除'],
+ '프록시 이름':['Proxy name','プロキシ名'],
+ 'IP 주소 / CIDR':['IP address / CIDR','IPアドレス / CIDR'],
+ '신뢰 방식':['Trust policy','信頼ポリシー'],
+ '관리':['Manage','操作'],
+ '로컬 프록시':['Local proxy','ローカルプロキシ'],
+ '기본 정책':['Default policy','既定のポリシー'],
+ '레거시 정책':['Legacy policy','互換ポリシー'],
+ '서버에서 비활성화':['Disabled on the server','サーバーで無効化'],
+ '정책 확인 불가':['Policy unavailable','ポリシーを確認できません'],
+ '기본 제공':['Built in','組み込み'],
+ '등록된 IP':['Registered IP','登録済みIP'],
+ '허용':['Allowed','許可'],
+ '비활성':['Disabled','無効'],
+ '등록된 원격 프록시가 없습니다.':['No remote proxies registered.','登録されたリモートプロキシはありません。'],
+ '다른 서버의 Caddy 또는 Nginx를 사용하려면 프록시를 추가하세요.':['Add a proxy to use Caddy or Nginx running on another server.','別のサーバーのCaddyやNginxを使用するにはプロキシを追加してください。'],
+ '변경 사항은 저장 즉시 적용됩니다. 서버 재시작은 필요하지 않습니다.':['Changes take effect as soon as they are saved. No server restart is required.','変更は保存するとすぐに適用されます。サーバーの再起動は不要です。'],
+ '프록시 인증 정책':['Proxy authentication policy','プロキシの認証ポリシー'],
+ '등록되지 않은 원격 프록시':['Unregistered remote proxies','未登録のリモートプロキシ'],
+ '전달 헤더만으로 HTTPS 연결로 인정하지 않습니다.':['Forwarding headers alone do not establish an HTTPS connection.','転送ヘッダーだけではHTTPS接続と認めません。'],
+ '신뢰 안 함':['Not trusted','信頼しない'],
+ '원격 HTTPS 전달 헤더 검증':['Remote HTTPS forwarding validation','リモートHTTPS転送ヘッダーの検証'],
+ '실제 TCP 접속 IP와 HTTPS 전달 헤더를 함께 검증합니다.':['The actual TCP peer IP and HTTPS forwarding headers are validated together.','実際のTCP接続元IPとHTTPS転送ヘッダーを併せて検証します。'],
+ '관리자 재인증 및 감사 기록':['Administrator reauthentication and audit','管理者の再認証と監査記録'],
+ '최근 10분 이내의 관리자 인증이 필요하며, 모든 프록시 변경을 감사 기록에 남깁니다.':['Administrator authentication within the last 10 minutes is required. All proxy changes are audited.','10分以内の管理者認証が必要です。すべてのプロキシ変更を監査記録に残します。'],
+ '관리자 전용':['Administrators only','管理者専用'],
+ '신뢰할 수 있는 프록시의 IP만 등록하세요. 프록시와 SpawnPoint 사이의 HTTP 구간은 암호화되지 않습니다.':['Register only IPs of proxies you trust. HTTP traffic between the proxy and SpawnPoint is not encrypted.','信頼できるプロキシのIPのみを登録してください。プロキシとSpawnPoint間のHTTP通信は暗号化されません。'],
+ '현재 접속 중인 프록시를 제거하거나 비활성화하면 원격 로그인이 제한될 수 있습니다.':['Removing or disabling the proxy used for this connection may prevent remote sign-in.','現在の接続で使用しているプロキシを削除または無効にすると、リモートログインできなくなる場合があります。'],
+ '루프백 프록시는 레거시 호환 정책을 사용합니다. 원격 프록시는 전체 HTTPS 전달 헤더 검증을 따릅니다.':['Loopback proxies use the legacy compatibility policy. Remote proxies require full HTTPS forwarding validation.','ループバックプロキシは互換ポリシーを使用します。リモートプロキシにはHTTPS転送ヘッダーの完全な検証が必要です。'],
+ '예: 스토리지 서버':['e.g. Storage server','例: ストレージサーバー'],
+ '예: 192.0.2.10 또는 192.0.2.10/32':['e.g. 192.0.2.10 or 192.0.2.10/32','例: 192.0.2.10 または 192.0.2.10/32'],
+ 'SpawnPoint가 실제 TCP 연결에서 확인하는 프록시의 출발지 주소입니다. 가능하면 단일 IP를 사용하세요.':['Use the proxy source address that SpawnPoint sees on the TCP connection. Prefer a single IP.','SpawnPointがTCP接続で確認するプロキシの送信元アドレスです。できるだけ単一IPを使用してください。'],
+ '프록시 신뢰 활성화':['Enable proxy trust','プロキシの信頼を有効化'],
+ '재시작 없이 즉시 반영':['Applied immediately without a restart','再起動せずに即時反映'],
+ '프록시 설정을 저장했습니다.':['Proxy settings saved.','プロキシ設定を保存しました。'],
+ '프록시를 삭제했습니다.':['Proxy deleted.','プロキシを削除しました。'],
+ '프록시를 삭제할까요?':['Delete this proxy?','このプロキシを削除しますか？'],
+ '프록시 설정을 변경할까요?':['Change this proxy?','このプロキシを変更しますか？'],
+ '이 프록시를 사용하는 원격 로그인이 제한될 수 있습니다. 필요한 경우 서버의 localhost 연결에서 다시 설정할 수 있습니다.':['Remote sign-in through this proxy may stop working. You can restore the settings through a localhost connection on the server.','このプロキシ経由でリモートログインできなくなる場合があります。必要に応じてサーバーのlocalhost接続から設定を復元できます。'],
+ '프록시 이름과 IP 주소 또는 CIDR을 입력하세요.':['Enter a proxy name and an IP address or CIDR.','プロキシ名とIPアドレスまたはCIDRを入力してください。'],
+ '프록시 목록이 변경되었습니다. 창을 닫고 최신 목록에서 다시 열어 주세요.':['The proxy list has changed. Close this dialog and reopen it from the updated list.','プロキシ一覧が変更されました。この画面を閉じ、最新の一覧から開き直してください。'],
+ '신뢰 프록시 추가':['Trusted proxy added','信頼するプロキシを追加'],
+ '신뢰 프록시 변경':['Trusted proxy changed','信頼するプロキシを変更'],
+ '신뢰 프록시 삭제':['Trusted proxy deleted','信頼するプロキシを削除'],
+ '프록시의 IP 주소 또는 CIDR을 입력하세요':['Enter the proxy IP address or CIDR.','プロキシのIPアドレスまたはCIDRを入力してください。'],
+ '올바른 IPv4·IPv6 주소 또는 CIDR을 입력하세요. 호스트 이름과 포트는 사용할 수 없습니다':['Enter a valid IPv4 or IPv6 address or CIDR. Hostnames and ports are not supported.','有効なIPv4・IPv6アドレスまたはCIDRを入力してください。ホスト名とポートは使用できません。'],
+ 'IPv4 매핑 주소는 /96 이상 범위로 입력하세요':['IPv4-mapped addresses require a prefix length of at least /96.','IPv4マップアドレスには/96以上のプレフィックス長が必要です。'],
+ '모든 주소를 신뢰하는 /0 범위는 사용할 수 없습니다':['A /0 range that trusts all addresses is not allowed.','すべてのアドレスを信頼する/0の範囲は使用できません。'],
+ '루프백·미지정·멀티캐스트 주소를 포함하는 범위는 등록할 수 없습니다. 실제 프록시 주소를 입력하세요':['Ranges containing loopback, unspecified, or multicast addresses are not allowed. Enter the actual proxy address.','ループバック・未指定・マルチキャストアドレスを含む範囲は登録できません。実際のプロキシアドレスを入力してください。'],
+ '프록시 ID와 이름을 확인하세요':['Check the proxy ID and name.','プロキシIDと名前を確認してください。'],
+ '프록시 주소가 표준 IP·CIDR 표기가 아닙니다':['The proxy address is not in canonical IP or CIDR format.','プロキシアドレスが正規化されたIP・CIDR表記ではありません。'],
+ '이미 등록된 프록시 주소입니다':['This proxy address is already registered.','このプロキシアドレスは登録済みです。'],
+ '프록시가 없습니다':['The proxy no longer exists.','プロキシが見つかりません。'],
+ '프록시 정보가 필요합니다':['Proxy details are required.','プロキシ情報が必要です。'],
  'OS 계정 인증은 non-root 서비스 계정에서 실행하세요':['OS authentication requires a non-root service account.','OS認証には非rootのサービスアカウントが必要です。'],
  'Windows 인증 API를 사용할 수 없습니다':['Windows authentication API is unavailable.','Windows認証APIが利用できません。'],
  '서버에서 확인 가능한 OS 계정을 입력하세요':['Enter an OS account recognized by the server.','サーバーが認識できるOSアカウントを入力してください。'],
@@ -645,6 +707,8 @@ function trDynamic(source){
  if(!source)return source;const simple=tr(source);if(simple!==source)return simple;
  const m=(re)=>source.match(re);
  let a;
+ if(a=m(/^신뢰 프록시는 최대 (\d+)개까지 등록할 수 있습니다$/))return locale==='en'?`Up to ${a[1]} trusted proxies can be registered.`:`信頼するプロキシは最大${a[1]}件まで登録できます。`;
+ if(a=m(/^원격 프록시 (\d+)개 · 활성 (\d+)개$/))return locale==='en'?`Remote proxies ${a[1]} · Active ${a[2]}`:`リモートプロキシ${a[1]}件 · 有効${a[2]}件`;
  if(a=m(/^활성 (\d+)명 · 정지 (\d+)명$/))return locale==='en'?`Active ${a[1]} · Suspended ${a[2]}`:`有効 ${a[1]}人 · 停止 ${a[2]}人`;
  if(a=m(/^(\d+)개 표시 · (\d+)개 실행 중$/))return locale==='en'?`${a[1]} shown · ${a[2]} running`:`${a[1]}件表示 · ${a[2]}件実行中`;
  if(a=m(/^(\d+)개 선택$/))return locale==='en'?`${a[1]} selected`:`${a[1]}件選択`;
@@ -708,7 +772,7 @@ const ib=(label,act,i,extra='')=>`<button class="icon-btn" type="button" data-ac
 const roles={viewer:{label:'뷰어',cap:1,color:''},reference:{label:'참조자',cap:3,color:'amber'},developer:{label:'개발자',cap:3,color:'blue'},manager:{label:'매니저',cap:3,color:'blue'},admin:{label:'관리자',cap:3,color:'green'}};
 const levels=['접근 불가','조회','실행','편집·실행'];
 const roleBadge=r=>badge(roles[r]?.label||'비로그인',roles[r]?.color||'');
-let db={users:[],userGroups:[],processGroups:[],processes:[],tokens:[],audit:[],settings:{localLogin:true,osLogin:true,osAuto:false,guest:false,guestLogs:false,session:'60',reauth:true,lockout:true}};
+let db={users:[],userGroups:[],processGroups:[],processes:[],tokens:[],audit:[],trustedProxies:[],settings:{localLogin:true,osLogin:true,osAuto:false,guest:false,guestLogs:false,session:'60',reauth:true,lockout:true}};
 let state={actor:null,route:'/login',os:'',transport:'http',filter:'',pgFilter:'all',procSelected:null,checked:[],userFilter:'',userRole:'all',groupTab:'users',policyGroup:'pg-default',policyTarget:'group',effectiveUser:'',policyDraft:null,policyDirty:false,securityTab:'auth',loginMode:'local',auditQuery:'',auditKind:'all'};
 let modalState=null,confirmCallback=null,lastFocus=null,toastTimer;
 const app={csrf:'',revision:0,runtime:{os:'',secure:false,https:false,server:'SpawnPoint',os_login_available:false},setup:false,setupMode:'os',ready:false};
@@ -1152,7 +1216,7 @@ function permissionsView(){
 function setting(title,desc,control){return `<div class="setting-row"><div><strong>${title}</strong>${desc?`<small>${desc}</small>`:''}</div>${control}</div>`;}
 function securityView(){
  const tab=state.securityTab;
- const tabs=[['auth','인증·세션'],['guest','비로그인 접근'],['accounts','OS 실행 계정'],['tokens','API 토큰']];
+ const tabs=[['auth','인증·세션'],['guest','비로그인 접근'],['accounts','OS 실행 계정'],['tokens','API 토큰'],['proxies','신뢰 프록시']];
  let content='';
  if(tab==='auth')content=`<form id="securityForm" class="settings-column"><div class="security-status">${icon('shield')}로그인 계정 종류와 프로세스 실행 계정은 별도로 관리합니다.<span class="spacer"></span>${badge('서버 정책','blue')}</div>
 <section class="panel">${head('로그인 방법')}<div class="panel-body">
@@ -1173,7 +1237,61 @@ ${setting('정지·역할 변경 즉시 반영','기존 세션과 API 토큰도 
  content=`<div class="settings-column">${notice('<strong>앱 사용자 ≠ OS 실행 계정</strong><br>실행 계정 등록·변경은 관리자만 가능합니다. 지정 OS 계정 프로세스의 명령어·경로·환경변수는 관리자만 편집합니다.','','lock')}<section class="panel section-gap">${head('등록된 실행 계정',badge(accounts.length+'개'))}<div class="table-scroll"><table><thead><tr><th>OS 계정</th><th>연결 프로세스</th><th>보호</th><th></th></tr></thead><tbody>${accounts.map(account=>{const ps=db.processes.filter(p=>p.account===account);return `<tr><td><div class="cluster">${icon('user')}<span class="mono">${esc(accountForOS(account))}</span></div></td><td>${ps.length}개</td><td>${badge('비밀번호 비표시','green','lock')}</td><td>${button('설정 보기','edit-process','small quiet','edit',`data-id="${ps[0].id}"`)}</td></tr>`;}).join('')}</tbody></table></div></section><div class="section-gap">${notice('실행만 위임한 프로세스는 고정된 명령을 실행합니다. 실행파일·스크립트 폴더의 OS 쓰기 권한도 함께 제한해야 합니다. 서비스 계정으로 명령을 편집·생성하는 권한은 신뢰하는 사용자에게만 부여하세요.','amber','alert')}</div><div class="panel section-gap"><div class="panel-body"><div class="key-values"><dt>Windows</dt><dd>서비스 사용자 범위 DPAPI</dd><dt>Linux</dt><dd>AES-GCM + 별도 보호 키 파일</dd><dt>자동 시작</dt><dd>관리자 로그인 여부와 독립적으로 동작</dd></div></div></div></div>`;
  }
  if(tab==='tokens')content=`<section class="panel">${head('API 토큰',button('토큰 추가','add-token','primary small','plus'))}<div class="table-scroll"><table><thead><tr><th>이름</th><th>사용자</th><th>접근 범위</th><th>최대 권한</th><th>만료</th><th></th></tr></thead><tbody>${db.tokens.map(t=>`<tr><td><strong style="font-size:12px;color:#c8d9ed">${esc(t.name)}</strong><small class="token-mask" style="display:block">sp_••••••••</small></td><td>${esc(userIdentity(db.users.find(u=>u.id===t.owner))||'삭제된 사용자')}</td><td>${esc(pg(t.scope)?.name||'—')}</td><td>${badge(levelLabel(t.level))}</td><td class="mono" style="font-size:10px">${t.expiry}</td><td>${button('폐기','revoke-token','quiet small','trash',`data-id="${t.id}"`)}</td></tr>`).join('')||'<tr><td colspan="6"><div class="empty">등록된 토큰이 없습니다.</div></td></tr>'}</tbody></table></div><div class="panel-foot"><span class="hint">토큰은 사용자 역할·대상 권한·토큰 범위의 교집합만 허용합니다. 사용자 정지 시 함께 차단됩니다.</span></div></section>`;
- return pageTitle('ADMINISTRATION / SECURITY','인증·보안','로그인 방식, 공개 범위, 실행 계정과 API 접근을 관리합니다.')+`<div class="tabs">${tabs.map(([id,l])=>`<button data-security-tab="${id}" class="${tab===id?'active':''}">${l}</button>`).join('')}</div>`+content;
+ if(tab==='proxies')content=trustedProxyView();
+ return pageTitle('ADMINISTRATION / SECURITY','인증·보안','로그인 방식, 공개 범위, 실행 계정, API 접근 및 신뢰 프록시를 관리합니다.')+`<div class="tabs">${tabs.map(([id,l])=>`<button data-security-tab="${id}" class="${tab===id?'active':''}" ${tab===id?'aria-current="page"':''}>${l}</button>`).join('')}</div>`+content;
+}
+function trustedProxyView(){
+ if(!isAdmin())return '';
+ const proxies=db.trustedProxies||[],mode=db.proxyPolicy?.loopbackMode;
+ const localPolicy={auto:'기본 정책',legacy:'레거시 정책',disabled:'서버에서 비활성화'}[mode]||'정책 확인 불가';
+ const localAllowed=mode==='auto'||mode==='legacy';
+ return `<section class="panel">${head('신뢰할 수 있는 리버스 프록시',button('프록시 추가','add-proxy','primary small','plus'))}<p class="proxy-intro">등록된 프록시의 실제 연결 IP를 확인하여 HTTPS 전달 정보를 신뢰합니다. 등록되지 않은 원격 프록시의 전달 정보는 신뢰하지 않습니다.</p><div class="table-scroll"><table class="trusted-proxy-table"><thead><tr><th>프록시 이름</th><th>IP 주소 / CIDR</th><th>신뢰 방식</th><th>상태</th><th>관리</th></tr></thead><tbody><tr><td><div class="cluster">${icon('server')}<strong>로컬 프록시</strong></div></td><td class="mono proxy-address" translate="no">127.0.0.0/8 · ::1</td><td>${badge(localPolicy,mode==='legacy'?'amber':'')}</td><td>${badge(localAllowed?'허용':'비활성',localAllowed?'green':'')}</td><td style="text-align:right"><span class="hint">기본 제공</span></td></tr>${proxies.map(p=>`<tr><td class="proxy-name"><div class="cluster">${icon('server')}<strong translate="no">${esc(p.name)}</strong></div></td><td class="mono proxy-address" translate="no">${esc(p.address)}</td><td>등록된 IP</td><td>${badge(p.enabled?'허용':'비활성',p.enabled?'green':'')}</td><td><div class="proxy-actions">${ib('프록시 편집','edit-proxy','edit',`data-id="${esc(p.id)}"`)}${ib('프록시 삭제','delete-proxy','trash',`data-id="${esc(p.id)}"`)}</div></td></tr>`).join('')}</tbody></table></div>${proxies.length?'':'<div class="proxy-empty"><strong>등록된 원격 프록시가 없습니다.</strong><span>다른 서버의 Caddy 또는 Nginx를 사용하려면 프록시를 추가하세요.</span></div>'}<div class="panel-foot proxy-footer"><span class="hint">원격 프록시 ${proxies.length}개 · 활성 ${proxies.filter(p=>p.enabled).length}개</span><span class="hint">변경 사항은 저장 즉시 적용됩니다. 서버 재시작은 필요하지 않습니다.</span></div></section>
+<section class="panel section-gap proxy-policy">${head('프록시 인증 정책')}<div class="panel-body">${setting('등록되지 않은 원격 프록시','전달 헤더만으로 HTTPS 연결로 인정하지 않습니다.',badge('신뢰 안 함'))}${setting('원격 HTTPS 전달 헤더 검증','실제 TCP 접속 IP와 HTTPS 전달 헤더를 함께 검증합니다.',badge('필수'))}${setting('관리자 재인증 및 감사 기록','최근 10분 이내의 관리자 인증이 필요하며, 모든 프록시 변경을 감사 기록에 남깁니다.',badge('관리자 전용'))}${mode==='legacy'?notice('루프백 프록시는 레거시 호환 정책을 사용합니다. 원격 프록시는 전체 HTTPS 전달 헤더 검증을 따릅니다.','amber','info'):''}${notice('신뢰할 수 있는 프록시의 IP만 등록하세요. 프록시와 SpawnPoint 사이의 HTTP 구간은 암호화되지 않습니다.<br>현재 접속 중인 프록시를 제거하거나 비활성화하면 원격 로그인이 제한될 수 있습니다.','amber','alert')}</div></section>`;
+}
+function trustedProxyModal(id){
+ if(!isAdmin())return;
+ const p=id?(db.trustedProxies||[]).find(item=>item.id===id):null;
+ if(id&&!p)return;
+ openModal(p?'프록시 편집':'프록시 추가','TRUSTED REVERSE PROXY',`<div class="proxy-editor"><div class="field"><label for="proxyName">프록시 이름 <span class="required">*</span></label><input id="proxyName" name="name" required maxlength="40" value="${esc(p?.name||'')}" placeholder="예: 스토리지 서버" autocomplete="off"></div><div class="field"><label for="proxyAddress">IP 주소 / CIDR <span class="required">*</span></label><input id="proxyAddress" name="address" class="mono" required maxlength="80" value="${esc(p?.address||'')}" placeholder="예: 192.0.2.10 또는 192.0.2.10/32" autocapitalize="off" spellcheck="false" autocomplete="off" aria-describedby="proxyAddressHelp"><p class="hint" id="proxyAddressHelp">SpawnPoint가 실제 TCP 연결에서 확인하는 프록시의 출발지 주소입니다. 가능하면 단일 IP를 사용하세요.</p></div><label class="check-pill"><input type="checkbox" name="enabled" ${p?.enabled===false?'':'checked'}>프록시 신뢰 활성화</label><div class="proxy-current-warning">${notice('현재 접속 중인 프록시를 제거하거나 비활성화하면 원격 로그인이 제한될 수 있습니다.','amber','alert')}</div></div>`,modalFooter(p?'변경 저장':'추가','재시작 없이 즉시 반영'),'trusted-proxy',{id:p?.id||'',originalAddress:p?.address||'',originalEnabled:p?.enabled||false,narrow:true,icon:'server'});
+}
+async function saveTrustedProxy(proxy,revision){
+ try{await adminRequest({action:'proxy.upsert',revision,proxy});}
+ catch(error){
+  if(error.status===409){
+   // Preserve the pending editor input, but reload the list so reopening it
+   // shows the latest policy. Never silently retry over another admin's edit.
+   try{await loadState();render();}catch(_){}
+   error.message='프록시 목록이 변경되었습니다. 창을 닫고 최신 목록에서 다시 열어 주세요.';
+  }
+  throw error;
+ }
+ await finishTrustedProxyChange('프록시 설정을 저장했습니다.');
+}
+async function finishTrustedProxyChange(message){
+ closeModal(true);
+ // Removing the current proxy can invalidate this connection on the next
+ // request. A failed refresh must not conceal a confirmed successful save.
+ try{await refresh();}catch(error){handleError(error);}
+ toast(message);
+}
+function trustedProxySummary(proxy){return `<div class="proxy-confirm-target"><strong translate="no">${esc(proxy.name)}</strong><span class="mono" translate="no">${esc(proxy.address)}</span></div>`;}
+async function submitTrustedProxy(form,editor){
+ if(!isAdmin())return;
+ const proxy={id:editor.id||'',name:String(form.get('name')||'').trim(),address:String(form.get('address')||'').trim(),enabled:form.has('enabled')};
+ if(!proxy.name||!proxy.address)throw new Error('프록시 이름과 IP 주소 또는 CIDR을 입력하세요.');
+ // Keep the exact editor revision and inputs through confirmation and reauth.
+ // Server-side validation is authoritative for IPv4, IPv6 and CIDR networks.
+ if(editor.id&&editor.originalEnabled&&(!proxy.enabled||proxy.address!==editor.originalAddress)){
+  ask('프록시 설정을 변경할까요?','이 프록시를 사용하는 원격 로그인이 제한될 수 있습니다. 필요한 경우 서버의 localhost 연결에서 다시 설정할 수 있습니다.','변경 저장',async()=>{try{await saveTrustedProxy(proxy,editor.revision);}catch(error){handleError(error);}},trustedProxySummary(proxy));
+  return;
+ }
+ await saveTrustedProxy(proxy,editor.revision);
+}
+function deleteTrustedProxy(id){
+ if(!isAdmin())return;
+ const proxy=(db.trustedProxies||[]).find(p=>p.id===id);if(!proxy)return;
+ const revision=app.revision;
+ ask('프록시를 삭제할까요?','이 프록시를 사용하는 원격 로그인이 제한될 수 있습니다. 필요한 경우 서버의 localhost 연결에서 다시 설정할 수 있습니다.','삭제',async()=>{try{await adminRequest({action:'proxy.delete',revision,id});await finishTrustedProxyChange('프록시를 삭제했습니다.');}catch(error){handleError(error);}},trustedProxySummary(proxy));
 }
 function auditView(){
  const rows=db.audit.filter(a=>(state.auditKind==='all'||(state.auditKind==='denied'?a.result==='denied':a.action.includes(state.auditKind)))&&(a.actor+' '+a.object+' '+a.action+' '+a.detail).toLowerCase().includes(state.auditQuery.toLowerCase()));
@@ -1188,7 +1306,7 @@ function openModal(title,kicker,body,footer,kind='',data={}){
 }
 function modalFooter(primary='저장',hint=''){return `<span class="hint">${hint}</span><span class="spacer"></span>${button('취소','close-modal','quiet')}<button class="btn primary" type="submit">${primary}</button>`;}
 function closeModal(force=false){if(!force&&modalState?.dirty&&!['impact','guide','audit','token-result'].includes(modalState.kind)){ask('변경 사항을 닫을까요?','저장하지 않은 입력이 사라집니다.','저장하지 않고 닫기',()=>closeModal(true));return;}$('#modal').close();$('#modal').innerHTML='';modalState=null;if(lastFocus?.isConnected)lastFocus.focus();}
-function ask(title,text,yes,fn){confirmCallback=fn;const d=$('#confirm');d.innerHTML=`<div class="dialog-layout"><div class="dialog-head"><div class="icon-box">${icon('alert')}</div><div><h2 id="confirmTitle">${esc(title)}</h2></div></div><div class="dialog-body"><p>${esc(text)}</p></div><div class="dialog-foot"><span class="spacer"></span>${button('취소','confirm-no','quiet')}${button(esc(yes),'confirm-yes','primary')}</div></div>`;d.showModal();d.querySelector('[data-act=confirm-no]').focus();}
+function ask(title,text,yes,fn,detail=''){confirmCallback=fn;const d=$('#confirm');d.innerHTML=`<div class="dialog-layout"><div class="dialog-head"><div class="icon-box">${icon('alert')}</div><div><h2 id="confirmTitle">${esc(title)}</h2></div></div><div class="dialog-body">${detail}<p>${esc(text)}</p></div><div class="dialog-foot"><span class="spacer"></span>${button('취소','confirm-no','quiet')}${button(esc(yes),'confirm-yes','primary')}</div></div>`;d.showModal();d.querySelector('[data-act=confirm-no]').focus();}
 function modalError(text){$('#modalError').textContent=text;}
 function roleGuide(){openModal('역할과 실제 권한','PERMISSION MODEL',`<div class="table-scroll"><table class="rule-table"><thead><tr><th>기능</th>${Object.values(roles).map(r=>`<th>${r.label}</th>`).join('')}</tr></thead><tbody>${[['상태·로그 조회',[1,1,1,1,1]],['실행·중지·재시작',[0,1,1,1,1]],['명령·설정 편집',[0,1,1,1,1]],['프로세스 생성',[0,0,1,1,1]],['프로세스 삭제',[0,0,0,1,1]],['권한·사용자 관리',[0,0,0,0,1]]].map(([label,arr])=>`<tr><td>${label}</td>${arr.map(ok=>`<td class="${ok?'green':'muted'}">${icon(ok?'check':'x')}</td>`).join('')}</tr>`).join('')}</tbody></table></div><div class="rule"></div>${notice('역할만으로 모든 프로세스에 접근할 수는 없습니다. 관리자 외에는 대상 그룹·프로세스의 허용 범위 안에서만 작업할 수 있습니다.','muted','shield')}<p class="hint" style="margin-top:14px">삭제는 매니저에게 별도 허용하며, 보호된 프로세스는 관리자만 삭제합니다.</p>`,button('닫기','close-modal','primary'),'guide',{wide:true,icon:'shield'});}
 function permissionGuide(){openModal('권한 적용 규칙','INHERITANCE & EXCEPTIONS',`<div class="effective-steps"><div class="effective-step"><small>01 · 역할</small><strong>역할이 허용하는 작업을 최대 범위로 사용</strong></div><div class="effective-step"><small>02 · 프로세스 그룹</small><strong>사용자·사용자 그룹별 기본 권한을 신규 프로세스에 자동 상속</strong></div><div class="effective-step"><small>03 · 프로세스 예외</small><strong>같은 대상의 규칙만 교체. 다른 상속 규칙은 유지</strong></div><div class="effective-step"><small>04 · 최종 판정</small><strong>사용자 직접 설정 → 그룹의 명시적 거부 → 그룹 허용의 최대 범위</strong></div><div class="effective-step"><small>05 · 보호 및 역할 상한</small><strong>역할 상한 적용 후, 보호 프로세스의 편집을 추가 제한</strong></div></div>${notice('<strong>접근 불가</strong>는 명시적 거부, <strong>설정 없음</strong>은 해당 규칙의 제거입니다. 관리자만 전체 접근을 갖고, 정지된 사용자는 어떤 규칙으로도 접근하지 못합니다.','muted','lock')}<p class="hint" style="margin-top:14px">생성은 그룹에서, 삭제는 그룹 또는 프로세스에서 별도로 허용합니다.</p>`,button('닫기','close-modal','primary'),'guide',{icon:'branch'});}
@@ -1380,7 +1498,7 @@ document.addEventListener('keydown',e=>{
  else return;
  e.preventDefault();
 });
-const adminActs=new Set(['add-user','edit-user','delete-user','add-user-group','edit-user-group','delete-user-group','add-process-group','edit-process-group','delete-process-group','group-permissions','process-permissions','add-acl','reset-policy','preview-policy','bulk-move','bulk-reset','clear-selection','add-token','revoke-token','export-audit','audit-detail']);
+const adminActs=new Set(['add-user','edit-user','delete-user','add-user-group','edit-user-group','delete-user-group','add-process-group','edit-process-group','delete-process-group','group-permissions','process-permissions','add-acl','reset-policy','preview-policy','bulk-move','bulk-reset','clear-selection','add-token','revoke-token','add-proxy','edit-proxy','delete-proxy','export-audit','audit-detail']);
 document.addEventListener('click',async e=>{
  try{
  const n=e.target.closest('[data-nav]');if(n){navigate(n.dataset.nav);if(state.route==='/processes')pollLog();return;}
@@ -1432,6 +1550,9 @@ document.addEventListener('click',async e=>{
  case 'end-sessions':ask('다른 세션을 종료할까요?','현재 브라우저는 유지합니다.','종료',async()=>{try{await request('/auth/revoke-sessions',{});toast('다른 세션을 종료했습니다.');}catch(err){handleError(err);}});break;
  case 'change-password':openModal('비밀번호 변경','ACCOUNT SECURITY',`<div class="fields"><div class="field full"><label for="oldPw">현재 비밀번호</label><input id="oldPw" name="old" type="password" required autocomplete="current-password"></div><div class="field"><label for="newPw">새 비밀번호</label><input id="newPw" name="new" type="password" minlength="12" required autocomplete="new-password"></div><div class="field"><label for="repeatPw">새 비밀번호 확인</label><input id="repeatPw" name="repeat" type="password" minlength="12" required autocomplete="new-password"></div></div>`,modalFooter('변경','12자 이상 · 기존 세션과 토큰 무효화'),'password',{narrow:true,icon:'key'});break;
  case 'add-token':tokenModal();break;
+ case 'add-proxy':trustedProxyModal();break;
+ case 'edit-proxy':trustedProxyModal(id);break;
+ case 'delete-proxy':deleteTrustedProxy(id);break;
  case 'revoke-token':ask('토큰을 폐기할까요?','이 토큰을 사용하는 연동은 즉시 차단됩니다.','폐기',async()=>{try{await adminRequest({action:'token.revoke',id});await saved('토큰을 폐기했습니다.');}catch(err){handleError(err);}});break;
  case 'copy-token':await navigator.clipboard.writeText($('#newTokenValue').value);toast('토큰을 복사했습니다.');break;
  case 'audit-detail':auditDetail(id);break;
@@ -1483,6 +1604,7 @@ document.addEventListener('submit',async e=>{
  if(f.id==='guestForm'){await adminRequest({action:'guest',guest:form.has('guest'),guest_logs:form.has('guestLogs'),public_groups:db.processGroups.filter(g=>form.has('public:'+g.id)).map(g=>g.id)});await refresh();toast('공개 범위를 저장했습니다.');return;}
  if(f.id!=='modalForm'||!modalState)return;const m=modalState;const revision=m.revision;
  switch(m.kind){
+ case 'trusted-proxy':await submitTrustedProxy(form,m);break;
  case 'user':await adminRequest({action:'user.upsert',revision,user:{id:m.id||'',...(form.get('auth')==='local'?{login:String(form.get('login')||'').trim()}:{}),name:String(form.get('name')||'').trim(),role:String(form.get('role')),status:String(form.get('status')),auth:String(form.get('auth')),external:String(form.get('external')||'').trim(),groups:form.getAll('userGroup'),password:String(form.get('tempPassword')||'')}});await saved();break;
  case 'user-group':await adminRequest({action:'user-group.upsert',revision,id:m.id||'',name:String(form.get('name')||''),desc:String(form.get('desc')||''),members:form.getAll('members')});await saved();break;
  case 'process-group':await adminRequest({action:'process-group.upsert',revision,id:m.id||'',name:String(form.get('name')||''),desc:String(form.get('desc')||''),guest:form.has('guest')});await saved();break;

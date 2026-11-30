@@ -3,6 +3,7 @@
 package access
 
 import (
+	"errors"
 	"golang.org/x/sys/windows"
 	"os"
 	"runtime"
@@ -37,6 +38,15 @@ func openSetupToken(path string, create bool) (*os.File, error) {
 		return nil, err
 	}
 	f := os.NewFile(uintptr(handle), path)
+	var info windows.ByHandleFileInformation
+	if err = windows.GetFileInformationByHandle(handle, &info); err != nil {
+		f.Close()
+		return nil, err
+	}
+	if info.FileAttributes&(windows.FILE_ATTRIBUTE_REPARSE_POINT|windows.FILE_ATTRIBUTE_DIRECTORY) != 0 {
+		f.Close()
+		return nil, errors.New("local credential must be a regular file, not a reparse point or directory")
+	}
 	if !create {
 		acl, _, e := sd.DACL()
 		if e != nil {

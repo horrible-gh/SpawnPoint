@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"spawnpoint/internal/requesttransport"
 )
 
 type UserInput struct {
@@ -45,12 +47,16 @@ type AdminInput struct {
 	Level        int              `json:"level"`
 	Create       bool             `json:"create"`
 	Expiry       string           `json:"expiry"`
+	Proxy        *TrustedProxy    `json:"proxy"`
 }
 
 func textOK(s string, max int) bool {
 	return utf8.ValidString(s) && len(s) <= max && !strings.ContainsAny(s, "\x00\r\n")
 }
 func validateState(s *State) error {
+	if err := validateTrustedProxies(s.TrustedProxies); err != nil {
+		return err
+	}
 	if s.Processes == nil || len(s.ProcessGroups) == 0 {
 		return errors.New("프로세스 그룹이 필요합니다")
 	}
@@ -176,7 +182,7 @@ func (m *Manager) adminAction(w http.ResponseWriter, r *http.Request, p Principa
 		fail(w, 403, "관리자 세션이 필요합니다")
 		return
 	}
-	if m.state.Settings.Reauth && m.now().Unix()-p.AuthAt > 600 {
+	if (m.state.Settings.Reauth || in.Action == "proxy.upsert" || in.Action == "proxy.delete") && m.now().Unix()-p.AuthAt > 600 {
 		send(w, 403, map[string]any{"ok": false, "error": map[string]string{"code": "reauth_required", "message": "민감한 변경을 위해 비밀번호를 다시 확인하세요"}})
 		return
 	}
@@ -216,6 +222,8 @@ func (m *Manager) adminAction(w http.ResponseWriter, r *http.Request, p Principa
 func (m *Manager) applyAdmin(s *State, in AdminInput, secret *string) (action, target, detail string, err error) {
 	bad := func(msg string) (string, string, string, error) { return "", "", "", errors.New(msg) }
 	switch in.Action {
+	case "proxy.upsert", "proxy.delete":
+		return applyProxyAdmin(s, in)
 	case "user.upsert":
 		if in.User == nil {
 			return bad("사용자 정보가 필요합니다")
@@ -611,6 +619,7 @@ func (m *Manager) snapshot(p Principal) (map[string]any, error) {
 	pgs := []map[string]any{}
 	processes := []map[string]any{}
 	tokens := []Token{}
+	proxies := []TrustedProxy{}
 	audit := []map[string]any{}
 	for _, v := range m.state.Users {
 		if isAdmin || u != nil && u.ID == v.ID {
@@ -620,6 +629,7 @@ func (m *Manager) snapshot(p Principal) (map[string]any, error) {
 		}
 	}
 	if isAdmin {
+		proxies = append(proxies, m.state.TrustedProxies...)
 		groups = append(groups, m.state.UserGroups...)
 		for _, t := range m.state.Tokens {
 			t.Hash = ""
@@ -701,7 +711,11 @@ func (m *Manager) snapshot(p Principal) (map[string]any, error) {
 		pgs = append(pgs, row)
 	}
 	settings := m.state.Settings
-	return map[string]any{"ok": true, "revision": m.revision, "actor": p.UserID, "db": map[string]any{"users": users, "userGroups": groups, "processGroups": pgs, "processes": processes, "settings": settings, "tokens": tokens, "audit": audit}}, nil
+	db := map[string]any{"users": users, "userGroups": groups, "processGroups": pgs, "processes": processes, "settings": settings, "tokens": tokens, "audit": audit, "trustedProxies": proxies}
+	if isAdmin {
+		db["proxyPolicy"] = map[string]string{"loopbackMode": requesttransport.LoopbackMode()}
+	}
+	return map[string]any{"ok": true, "revision": m.revision, "actor": p.UserID, "db": db}, nil
 }
 
 const runnerRunning = "running"

@@ -47,7 +47,7 @@ func cloneState(s State) (State, error) {
 
 // New is called after migration and runner restore, but before binding HTTP.
 func New(db *sql.DB, r Runner, next http.Handler, ui []byte, dbPath string) (*Manager, error) {
-	m := &Manager{db: db, runner: r, next: next, ui: ui, authSlots: make(chan struct{}, 4), now: time.Now, verifyOS: verifyOS, verifyAdmin: verifyOSAdmin, resolveOS: resolveOS, setupPath: dbPath + ".setup-token"}
+	m := &Manager{db: db, runner: r, next: next, ui: ui, authSlots: make(chan struct{}, 4), now: time.Now, verifyOS: verifyOS, verifyAdmin: verifyOSAdmin, resolveOS: resolveOS, setupPath: dbPath + ".setup-token", proxyCLIPath: dbPath + ".local-admin-key"}
 	var raw string
 	err := db.QueryRow("SELECT revision,document FROM access_state WHERE id=1").Scan(&m.revision, &raw)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -71,11 +71,20 @@ func New(db *sql.DB, r Runner, next http.Handler, ui []byte, dbPath string) (*Ma
 	if err = validateState(&m.state); err != nil {
 		return nil, fmt.Errorf("invalid access policy: %w", err)
 	}
+	m.proxyPeers, err = proxyPrefixes(m.state.TrustedProxies)
+	if err != nil {
+		return nil, fmt.Errorf("invalid trusted proxy policy: %w", err)
+	}
 	if len(m.state.Users) == 0 {
 		if err = m.loadSetupToken(); err != nil {
 			// OS-admin bootstrap remains usable if the optional token file cannot be created.
 			m.setupError = err.Error()
 		}
+	}
+	if err = m.loadProxyCLIKey(); err != nil {
+		// The local CLI is optional: a key-file problem must not stop the
+		// service or weaken the independently authenticated web administration.
+		m.proxyCLIError = err.Error()
 	}
 	nextState, _ := cloneState(m.state)
 	changed := false
@@ -175,6 +184,10 @@ func (m *Manager) commit(s State, actor, action, target, detail string) error {
 	if err := validateState(&s); err != nil {
 		return err
 	}
+	peers, err := proxyPrefixes(s.TrustedProxies)
+	if err != nil {
+		return err
+	}
 	raw, err := json.Marshal(s)
 	if err != nil {
 		return err
@@ -202,6 +215,7 @@ func (m *Manager) commit(s State, actor, action, target, detail string) error {
 		return err
 	}
 	m.state = s
+	m.proxyPeers = peers
 	m.revision++
 	return nil
 }

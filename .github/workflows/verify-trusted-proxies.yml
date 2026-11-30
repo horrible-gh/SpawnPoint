@@ -1,0 +1,81 @@
+name: Verify trusted proxies
+
+on:
+  pull_request:
+    paths:
+      - 'cmd/spawnpoint/**'
+      - 'internal/access/**'
+      - 'internal/requesttransport/**'
+      - 'internal/httpapi/**'
+      - 'internal/webui/**'
+      - 'tools/test-trusted-proxies.py'
+      - 'tools/test-caddy-https.py'
+      - 'tools/test-proxy-cli.py'
+      - '.github/workflows/verify-trusted-proxies.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Tokyo
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Regression and transport race checks
+        run: |
+          go test ./...
+          go test -race ./internal/requesttransport ./internal/access ./internal/httpapi ./cmd/spawnpoint
+      - name: Build Linux and Windows executables
+        run: |
+          mkdir -p dist/trusted-proxies
+          CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-linux-amd64 ./cmd/spawnpoint
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-linux-arm64 ./cmd/spawnpoint
+          CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -buildvcs=false -ldflags='-s -w' -o dist/trusted-proxies/spawnpoint-windows-amd64.exe ./cmd/spawnpoint
+      - name: Native privileged CLI and shared GUI policy
+        run: python3 -B tools/test-proxy-cli.py dist/trusted-proxies/spawnpoint-linux-amd64
+      - name: Actual remote Caddy proxy and CLI recovery
+        run: python3 -B tools/test-trusted-proxies.py dist/trusted-proxies/spawnpoint-linux-amd64 --download-caddy --use-cli
+      - name: Existing local Caddy regression
+        run: python3 -B tools/test-caddy-https.py dist/trusted-proxies/spawnpoint-linux-amd64 --download-caddy
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spawnpoint-trusted-proxies
+          path: dist/trusted-proxies/*
+          retention-days: 14
+
+  windows-cli:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Native Windows access and CLI checks
+        run: |
+          go test ./internal/access ./cmd/spawnpoint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          go build -trimpath -buildvcs=false -o spawnpoint-proxy-cli.exe ./cmd/spawnpoint
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B tools/test-proxy-cli.py ./spawnpoint-proxy-cli.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
