@@ -145,6 +145,11 @@ type Manager struct {
 	now         func() time.Time
 	verifyOS    func(context.Context, string, string) (string, error)
 	resolveOS   func(string) (string, error)
+
+	proxyCLIKey        string
+	proxyCLIPath       string
+	proxyCLIError      string
+	proxyCLIChallenges map[string]proxyCLIChallenge // protected by mu; never persisted
 }
 type contextKey struct{}
 

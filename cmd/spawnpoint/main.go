@@ -2,7 +2,8 @@
 //
 // It runs as a Windows service when the service control manager starts it and
 // in the foreground otherwise; the mode is detected, not selected (0008-L 2.14).
-// Settings come from environment variables only — see internal/config.
+// Listener settings come from the environment; local setup and proxy commands
+// administer the running service before entering the server startup path.
 //
 // The startup and shutdown sequences, the operations log, the mode detection,
 // the database, instance issuing, the runner and the request front end are all
@@ -50,6 +51,9 @@ func main() {
 		return
 	}
 	if code, handled := setupCommand(os.Args[1:]); handled {
+		os.Exit(code)
+	}
+	if code, handled := proxyCommand(os.Args[1:]); handled {
 		os.Exit(code)
 	}
 	os.Exit(run())

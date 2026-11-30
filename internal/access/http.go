@@ -82,6 +82,14 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.setupInfo(w, r)
 		return
 	}
+	if route == "/auth/proxy-cli-info" {
+		m.proxyCLIInfo(w, r)
+		return
+	}
+	if route == "/auth/proxy-cli" {
+		m.proxyCLIAction(w, r)
+		return
+	}
 	if route == "/auth/login" || route == "/auth/setup" || route == "/auth/setup-os" || route == "/auth/setup-cli" {
 		if r.Method != "POST" {
 			fail(w, 405, "POST 요청이 필요합니다")

@@ -19,7 +19,9 @@ func requireSetupAdmin() error {
 	return nil
 }
 func openLocalSetupToken(path string) (*os.File, error) {
-	fd, e := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0)
+	// Discovery data is not authenticated until the protected file is read.
+	// Nonblocking open lets the regular-file check reject a supplied FIFO.
+	fd, e := unix.Open(path, unix.O_RDONLY|unix.O_NOFOLLOW|unix.O_CLOEXEC|unix.O_NONBLOCK, 0)
 	if e != nil {
 		return nil, e
 	}

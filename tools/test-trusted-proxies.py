@@ -57,7 +57,7 @@ def non_loopback_address(explicit):
                        'use --peer-address. ' + '; '.join(failures))
 
 
-def scenario(executable, caddy, root, peer):
+def scenario(executable, caddy, root, peer, use_cli=False):
     backend, tls_port, http_port = [fixture.free_port() for _ in range(3)]
     check(len({backend, tls_port, http_port}) == 3, 'unique fixture ports')
     password, setup_token = secrets.token_urlsafe(32), secrets.token_urlsafe(32)
@@ -97,6 +97,13 @@ http://127.0.0.1:%s {
             return proc
 
         local = Client(f'http://127.0.0.1:{backend}')
+        cli = None
+        if use_cli:
+            cli_spec = importlib.util.spec_from_file_location(
+                'native_proxy_cli', Path(__file__).with_name('test-proxy-cli.py'))
+            cli_module = importlib.util.module_from_spec(cli_spec)
+            cli_spec.loader.exec_module(cli_module)
+            cli = cli_module.ProxyCLI(executable, local.base, root)
         try:
             server = start_server()
             original_pid = server.pid
@@ -123,10 +130,13 @@ http://127.0.0.1:%s {
                                    {'action': action, 'revision': revision, **fields}, expected=expected)
 
             check(state()['db']['trustedProxies'] == [], 'no example proxies in new installation')
-            change('proxy.upsert', proxy={'name': 'Storage Caddy', 'address': peer, 'enabled': True})
+            if cli:
+                cli.call('add', '--name', 'Storage Caddy', '--address', peer)
+            else:
+                change('proxy.upsert', proxy={'name': 'Storage Caddy', 'address': peer, 'enabled': True})
             saved = state()
             proxy = saved['db']['trustedProxies'][0]
-            check(proxy['address'] == peer and proxy['enabled'], 'proxy persisted through administrator API')
+            check(proxy['address'] == peer and proxy['enabled'], 'proxy persisted into shared administrator policy')
             check(server.pid == original_pid and server.poll() is None, 'registration did not restart server')
             me = https.call('/auth/me')
             check(me['runtime']['secure'] and me['runtime']['https'], 'next real Caddy request recognizes HTTPS')
@@ -137,6 +147,8 @@ http://127.0.0.1:%s {
                   'remote proxy login issues Secure HttpOnly SameSite cookie')
             check(https.call('/auth/me')['user']['role'] == 'admin', 'remote session survives another request')
             https.call('/auth/setup-info', expected=403)
+            https.call('/auth/proxy-cli-info?nonce=' + 'a' * 64, expected=403)
+            https.call('/auth/proxy-cli', {'action': 'list'}, expected=403)
             https.call('/auth/heartbeat', {}, expected=403, headers={'Origin': plain.base})
             https.call('/auth/heartbeat', {}, expected=403, headers={'X-CSRF-Token': 'invalid'})
             https.call('/auth/heartbeat', {})
@@ -170,8 +182,11 @@ http://127.0.0.1:%s {
             check(state()['db']['trustedProxies'] == [], 'active proxy may be deleted through itself')
             https.call('/api/access/state', expected=401)
             check(server.pid == original_pid and server.poll() is None, 'all policy changes applied without restart')
-            change('proxy.upsert', proxy={'name': 'Persistent Caddy', 'address': peer, 'enabled': True})
-            check(https.call('/auth/me')['user'] is not None, 'localhost administrator can recover deleted proxy')
+            if cli:
+                cli.call('add', '--name', 'Persistent Caddy', '--address', peer)
+            else:
+                change('proxy.upsert', proxy={'name': 'Persistent Caddy', 'address': peer, 'enabled': True})
+            check(https.call('/auth/me')['user'] is not None, 'local administrator can recover deleted proxy')
 
             server.terminate()
             server.wait(timeout=15)
@@ -185,6 +200,10 @@ http://127.0.0.1:%s {
             check(saved['proxyPolicy']['loopbackMode'] == 'disabled', 'built-in policy reflects loopback opt-out')
             audit = [row for row in saved['audit'] if '프록시' in row['action']]
             check(len(audit) == 7, 'successful proxy changes leave administrator audit history')
+            if cli:
+                check(len([row for row in audit if row['actor'] == 'local-cli']) == 2,
+                      'CLI initial registration and recovery recorded separately from GUI changes')
+                check(cli.state()['proxies'] == saved['trustedProxies'], 'CLI sees persisted GUI policy after restart')
             print(f'PASS: {fixture.CHECKS} checks; actual non-loopback Caddy peer {peer}, hot policy, '
                   'TLS login, cookies, Origin/CSRF, revoke/recover and SQLite reload')
         except Exception:
@@ -211,6 +230,7 @@ def main():
     parser.add_argument('--caddy')
     parser.add_argument('--download-caddy', action='store_true')
     parser.add_argument('--peer-address', help='a non-loopback IPv4 address on this test machine')
+    parser.add_argument('--use-cli', action='store_true', help='use real privileged CLI for initial registration and recovery')
     args = parser.parse_args()
     peer = non_loopback_address(args.peer_address)
     with tempfile.TemporaryDirectory(prefix='spawnpoint-remote-proxy-') as directory:
@@ -220,7 +240,7 @@ def main():
             caddy = fixture.download_caddy(root)
         if not caddy:
             parser.error('provide --caddy or --download-caddy')
-        scenario(str(Path(args.executable).resolve()), caddy, root, peer)
+        scenario(str(Path(args.executable).resolve()), caddy, root, peer, use_cli=args.use_cli)
 
 
 if __name__ == '__main__':

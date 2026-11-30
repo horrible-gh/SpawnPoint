@@ -62,7 +62,7 @@ sudo ./spawnpoint setup token
 
 로컬 OS 프로세스와 프록시는 신뢰 경계 안에 있다. 프록시는 외부에서 받은 전달
 헤더를 덮어써야 하며 Caddy 기본 동작이 이를 수행한다. 다른 호스트의 연결은
-관리자가 **인증·보안 → 신뢰 프록시**에 실제 연결 IP 또는 CIDR을 등록한 경우에만
+관리자가 로컬 CLI 또는 **인증·보안 → 신뢰 프록시**에 실제 연결 IP 또는 CIDR을 등록한 경우에만
 신뢰한다. 등록되지 않은 연결은 헤더가 같아도 신뢰하지 않는다. 일반 원격 HTTP 및 프록시의 HTTP 프런트엔드도
 차단한다. 전달 요청에는 Host가 localhost여도 직접 로컬 예외를 주지 않는다.
 `SPAWNPOINT_TRUST_LOOPBACK_PROXY=0`은 자동 인식을 명시적으로 끄며, 기존 `1`은
@@ -71,8 +71,20 @@ sudo ./spawnpoint setup token
 
 ### 다른 서버의 리버스 프록시
 
-**관리자 → 인증·보안 → 신뢰 프록시**에서 이름, IP 주소/CIDR, 사용 여부를
-추가·수정·삭제한다. 브라우저나 Raspberry Pi의 주소가 아니라, SpawnPoint에
+최초 등록과 접속 복구는 **SpawnPoint 서버의 터미널**에서 실행한다.
+
+```sh
+sudo /opt/spawnpoint/spawnpoint proxy add --name "Storage Caddy" --address <Caddy-서버-IP>
+sudo /opt/spawnpoint/spawnpoint proxy list
+```
+
+`<Caddy-서버-IP>`를 실제 프록시 주소로 교체한다. Windows에서는 관리자 권한
+PowerShell에서 `.\spawnpoint.exe proxy ...`를 실행한다. 서버가 실행 중이어야 하며
+GUI 로그인이나 최초 관리자 계정 생성 없이 등록할 수 있다. `update`, `enable`,
+`disable`, `remove`도 지원한다. 전체 사용법은 `proxy --help`에서 확인한다.
+
+**관리자 → 인증·보안 → 신뢰 프록시**에서도 같은 목록을 추가·수정·삭제한다.
+브라우저나 Raspberry Pi의 주소가 아니라, SpawnPoint에
 접속하는 **Caddy 등 프록시 서버의 실제 TCP 연결 주소**를 등록한다. NAT 또는
 컨테이너를 거치는 경우에는 SpawnPoint가 관측하는 연결 주소를 사용한다.
 
@@ -81,9 +93,17 @@ sudo ./spawnpoint setup token
 목록이 유지된다. 기존 DB에는 빈 목록을 적용하므로 업그레이드가 원격 프록시를
 자동으로 신뢰하지 않는다. 설정 변경과 감사 기록은 같은 트랜잭션으로 저장한다.
 
-프록시 목록과 변경 API는 관리자 웹 세션 전용이다. API 토큰으로 수정할 수 없다.
-이 변경은 일반 재인증 설정과 무관하게 마지막 비밀번호 확인 후 10분이 지나면
+GUI용 목록과 변경 API는 관리자 웹 세션 전용이다. API 토큰으로 수정할 수 없다.
+GUI 변경은 일반 재인증 설정과 무관하게 마지막 비밀번호 확인 후 10분이 지나면
 재인증을 요구하며, CSRF·Origin·revision 충돌 검사를 그대로 적용한다.
+
+로컬 CLI는 실행 시 OS 관리자 권한을 검사하고, 서버는 별도 보호된
+`<DB 경로>.local-admin-key`에 대한 HMAC과 2분짜리 일회용 challenge를 검증한다.
+키는 서버가 자동 생성하며 `.setup-token`과 달리 초기 관리자 생성 뒤에도 유지한다.
+키 원문을 HTTP로 보내지 않는다. 서버의 권한 판정은 보호된 키의 소유 증명이며
+DB와 키를 소유하는 서비스 계정도 신뢰 경계에 포함된다. 실제 직접 루프백 연결만
+전용 CLI 경로를 사용할 수 있고 프록시·브라우저 요청은 거절한다. CLI 변경은
+GUI와 같은 트랜잭션·revision 검사·실시간 정책 갱신을 사용하며 `local-cli`로 기록한다.
 
 등록한 원격 프록시도 단일 `X-Forwarded-Proto: https`, 요청 Host와 일치하는
 단일 `X-Forwarded-Host`, 유효한 IP들로 구성된 `X-Forwarded-For`가 모두 있어야
