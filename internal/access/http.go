@@ -10,6 +10,8 @@ import (
 	"path"
 	"runtime"
 	"strings"
+
+	"spawnpoint/internal/requesttransport"
 )
 
 func send(w http.ResponseWriter, status int, v any) {
@@ -36,6 +38,9 @@ func readJSON(w http.ResponseWriter, r *http.Request, v any) error {
 	return nil
 }
 func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	m.mu.RLock()
+	r = requesttransport.WithTrustedProxies(r, m.proxyPeers)
+	m.mu.RUnlock()
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Referrer-Policy", "same-origin")
@@ -75,6 +80,14 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if route == "/auth/setup-info" {
 		m.setupInfo(w, r)
+		return
+	}
+	if route == "/auth/proxy-cli-info" {
+		m.proxyCLIInfo(w, r)
+		return
+	}
+	if route == "/auth/proxy-cli" {
+		m.proxyCLIAction(w, r)
 		return
 	}
 	if route == "/auth/login" || route == "/auth/setup" || route == "/auth/setup-os" || route == "/auth/setup-cli" {
