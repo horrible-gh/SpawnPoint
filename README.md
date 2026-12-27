@@ -247,7 +247,9 @@ internal/store/               database access and migration runner
 internal/httpapi/             request front end — routes, authentication, responses
 internal/apispec/             embedded machine-readable API contract and startup validation
 internal/webui/               the dashboard, embedded in the executable
+internal/notices/             third-party notices, embedded in the executable
 tools/exitprobe/              exit-path measurement harness (not shipped)
+tools/notices/               third-party notices generator (not shipped)
 ```
 
 The Runner and spawn registration domains share a server and database but remain separate in their service logic.
@@ -490,6 +492,22 @@ serving a blank page indefinitely.
 The issuer performs duplicate lookup, atomic daily-sequence allocation,
 cryptographic random-tail generation, collision retry and persistence against the
 same SQLite database as the runner.
+
+## Third-party notices
+
+`spawnpoint licenses` prints the copyright and license notices of the third-party
+components in the executable. It does not need a running server, a database or
+administrator rights.
+
+The notices are generated into `internal/notices/THIRD_PARTY_NOTICES.txt`. After
+adding, removing or updating a dependency, regenerate the file and commit it:
+
+```sh
+go run ./tools/notices
+```
+
+CI runs `go run ./tools/notices -check` on every pull request and fails when the
+file is out of date.
 
 ## Testing
 

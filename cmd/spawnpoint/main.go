@@ -56,6 +56,9 @@ func main() {
 	if code, handled := proxyCommand(os.Args[1:]); handled {
 		os.Exit(code)
 	}
+	if code, handled := licensesCommand(os.Args[1:]); handled {
+		os.Exit(code)
+	}
 	os.Exit(run())
 }
 
