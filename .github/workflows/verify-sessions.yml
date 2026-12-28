@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -31,20 +31,61 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: tzutil /s 'Tokyo Standard Time'
-      - name: Build and session regression
+      - name: Build
         shell: bash
         run: |
-          go build ./...
-          go test ./... -count=1
-          go test ./internal/access -run 'RememberedSession|OrdinarySession|SessionDatabase' -count=1 -v
-          go build -o session-test-server.exe ./cmd/spawnpoint
-          python tools/test-access-api.py ./session-test-server.exe
+          go build ./... 2>&1 | tee "$RUNNER_TEMP/check-1-build.log"
+      - name: All tests
+        shell: bash
+        run: |
+          go test ./... -count=1 2>&1 | tee "$RUNNER_TEMP/check-2-tests.log"
+      - name: Session regression tests
+        shell: bash
+        run: |
+          go test ./internal/access -run 'RememberedSession|OrdinarySession|SessionDatabase' -count=1 -v 2>&1 | tee "$RUNNER_TEMP/check-3-session-tests.log"
+      - name: Build test server
+        shell: bash
+        run: |
+          go build -o session-test-server.exe ./cmd/spawnpoint 2>&1 | tee "$RUNNER_TEMP/check-4-test-server.log"
+      - name: Access API checks
+        shell: bash
+        run: |
+          python tools/test-access-api.py ./session-test-server.exe 2>&1 | tee "$RUNNER_TEMP/check-5-access-api.log"
       - name: Race detection
         if: runner.os == 'Linux'
-        run: go test -race ./internal/access ./internal/store -count=1
+        shell: bash
+        run: |
+          go test -race ./internal/access ./internal/store -count=1 2>&1 | tee "$RUNNER_TEMP/check-6-race.log"
+      - name: Install Playwright
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python3 -m pip install playwright==1.57.0 2>&1 | tee "$RUNNER_TEMP/check-7-playwright.log"
+      - name: Install Chromium
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python3 -m playwright install --with-deps chromium 2>&1 | tee "$RUNNER_TEMP/check-8-chromium.log"
       - name: Actual browser persistence and token renewal
         if: runner.os == 'Linux'
+        shell: bash
         run: |
-          python3 -m pip install playwright==1.57.0
-          python3 -m playwright install --with-deps chromium
-          python3 tools/test-remembered-session-browser.py ./session-test-server.exe
+          python3 tools/test-remembered-session-browser.py ./session-test-server.exe 2>&1 | tee "$RUNNER_TEMP/check-9-browser.log"
+      - name: Failed check output
+        if: failure()
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          log=
+          for file in check-*.log; do
+            if [ -f "$file" ]; then log="$file"; fi
+          done
+          if [ -n "$log" ]; then
+            {
+              echo "### $RUNNER_OS: $log"
+              echo '~~~~'
+              tail -n 200 "$log"
+              echo
+              echo '~~~~'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
