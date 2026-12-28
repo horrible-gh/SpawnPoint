@@ -2,3 +2,6 @@
 *.sql text eol=lf
 *.go text eol=lf
 *.sh text eol=lf
+# The notices are compared byte for byte and embedded in the executable.
+internal/notices/THIRD_PARTY_NOTICES.txt text eol=lf
+tools/notices/fixed/** text eol=lf

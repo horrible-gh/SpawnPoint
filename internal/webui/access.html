@@ -135,6 +135,16 @@ dialog{padding:0;color:var(--text);border:1px solid #414e5e;background:var(--sur
 .process-access-list{max-height:220px;overflow-y:auto}.process-access-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--edge);font-size:11px}.process-access-row>strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.process-access-row>div{flex:none;text-align:right}.process-access-row small{display:flex;align-items:center;justify-content:flex-end;gap:4px;font-size:10px;margin-top:5px;color:#dec18c}.process-access-row small .ico{width:11px;height:11px}
 .trusted-proxy-table{min-width:650px}.trusted-proxy-table .proxy-name{max-width:260px;white-space:normal;overflow-wrap:anywhere}.trusted-proxy-table .proxy-name strong{font-size:12px;color:var(--text);font-weight:600}.trusted-proxy-table .proxy-address{font-size:11px}.trusted-proxy-table .proxy-actions{display:flex;justify-content:flex-end;gap:7px}.trusted-proxy-table th:last-child{text-align:right}.trusted-proxy-table .proxy-actions [data-act="delete-proxy"]:hover{color:var(--red);border-color:#71404a}.proxy-intro{padding:16px 20px;font-size:11px;color:var(--secondary);line-height:1.8}.proxy-footer{flex-wrap:wrap}.proxy-footer .hint:last-child{margin-left:auto}.proxy-editor .field+.field{margin-top:18px}.proxy-editor .check-pill{display:inline-flex;margin-top:18px}.proxy-empty{padding:20px;color:var(--muted);font-size:11px;border-top:1px solid var(--edge);line-height:1.8}.proxy-empty strong{display:block;color:var(--secondary);font-weight:550}.proxy-policy .setting-row{align-items:flex-start}.proxy-policy .badge{margin-top:2px}.proxy-confirm-target{display:grid;gap:4px;margin-bottom:16px;padding:12px 14px;background:#101923;border:1px solid var(--edge);border-radius:7px;overflow-wrap:anywhere}.proxy-confirm-target strong{color:var(--text);font-size:12px}.proxy-confirm-target .mono{color:var(--secondary);font-size:11px}.proxy-current-warning{margin-top:18px}.proxy-policy .notice{margin-top:18px}
 @media(max-width:760px){.proxy-intro,.proxy-empty{padding:14px}.proxy-footer{align-items:flex-start;gap:5px}.proxy-footer .hint:last-child{margin-left:0;width:100%}.proxy-policy .setting-row{gap:12px}}
+/* Third-party notices, opened from the sidebar. */
+.sidebar-footer .lic-link{display:flex;align-items:center;gap:7px;margin-top:10px;padding:0;border:0;background:none;color:#8ea6bf;font-size:11px;text-align:left}.sidebar-footer .lic-link:hover{color:#cfe2f7}.sidebar-footer .lic-link .ico{width:13px;height:13px}
+#licensesDialog{width:min(920px,calc(100% - 32px))}#licensesDialog .dialog-body{padding:0;overflow:hidden}#licensesDialog .dialog-foot{justify-content:flex-end}#licensesDialog .modal-error{margin:0;padding:18px 20px}
+.lic{display:grid;grid-template-columns:300px minmax(0,1fr);min-height:0;height:min(520px,calc(100dvh - 240px))}
+.lic-list{border-right:1px solid var(--edge);overflow-y:auto;min-height:0;padding:6px 0}
+.lic-item{display:block;width:100%;text-align:left;border:0;border-left:2px solid transparent;background:none;padding:10px 16px}.lic-item:hover{background:#18212c}.lic-item.active{background:#203044;border-left-color:#8ebcf3}.lic-item:focus-visible,.lic-text:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lic-item strong{display:block;font-size:12px;font-weight:600;color:#d4dfed;overflow-wrap:anywhere}.lic-item small{display:flex;flex-wrap:wrap;gap:0 8px;font:10px/1.7 var(--mono);color:#8ea2b8;margin-top:2px}
+.lic-text{overflow:auto;min-height:0;padding:18px 20px}.lic-text h3{font:11px var(--mono);color:#a8c8ed;margin:0 0 10px;overflow-wrap:anywhere}.lic-text pre+h3{margin-top:24px;padding-top:18px;border-top:1px solid var(--edge)}
+.lic-text pre{margin:0;font:11px/1.7 var(--mono);color:#b9c7d7;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:760px){.lic{grid-template-columns:1fr;grid-template-rows:210px minmax(0,1fr);height:calc(100dvh - 220px)}.lic-list{border-right:0;border-bottom:1px solid var(--edge)}}
 </style>
 </head><body>
 
@@ -144,6 +154,7 @@ dialog{padding:0;color:var(--text);border:1px solid #414e5e;background:var(--sur
 <dialog id="processMoveDialog" aria-labelledby="processMoveTitle"></dialog>
 <dialog id="authHelpDialog" class="auth-faq-dialog" aria-labelledby="authHelpTitle"></dialog>
 <dialog id="reauthDialog" class="narrow" aria-label="재인증"></dialog>
+<dialog id="licensesDialog" aria-labelledby="licensesTitle"></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 <noscript>SpawnPoint 화면을 사용하려면 JavaScript가 필요합니다.</noscript>
 <script>'use strict';
@@ -154,6 +165,9 @@ dialog{padding:0;color:var(--text);border:1px solid #414e5e;background:var(--sur
    Source strings remain Korean to preserve existing API behavior; translations
    are applied only to UI nodes and visible labels. */
 const I18N = {
+ '오픈소스 라이선스':['Open source licenses','オープンソースライセンス'],
+ '전체 내려받기':['Download all','すべてダウンロード'],
+ '라이선스를 불러오지 못했습니다.':['Could not load the licenses.','ライセンスを読み込めませんでした。'],
  '신뢰 프록시':['Trusted proxies','信頼するプロキシ'],
  '로그인 방식, 공개 범위, 실행 계정, API 접근 및 신뢰 프록시를 관리합니다.':['Manage sign-in methods, public access, execution accounts, API access, and trusted proxies.','ログイン方式、公開範囲、実行アカウント、APIアクセス、信頼するプロキシを管理します。'],
  '신뢰할 수 있는 리버스 프록시':['Trusted reverse proxies','信頼するリバースプロキシ'],
@@ -751,7 +765,7 @@ function localizeNode(node){
 let i18nRendering=false;
 function localizeAll(){if(i18nRendering)return;i18nRendering=true;try{
  document.documentElement.lang=locale;
- for(const el of [document.getElementById('root'),document.getElementById('modal'),document.getElementById('confirm'),document.getElementById('processMoveDialog'),document.getElementById('authHelpDialog'),document.getElementById('reauthDialog'),document.getElementById('toast')])if(el)localizeNode(el);
+ for(const el of [document.getElementById('root'),document.getElementById('modal'),document.getElementById('confirm'),document.getElementById('processMoveDialog'),document.getElementById('authHelpDialog'),document.getElementById('reauthDialog'),document.getElementById('licensesDialog'),document.getElementById('toast')])if(el)localizeNode(el);
  for(const sel of document.querySelectorAll('#spLanguage'))sel.value=locale;
 }finally{i18nRendering=false;}}
 function setLocale(next){if(!['ko','en','ja'].includes(next))return;locale=next;
@@ -1061,10 +1075,11 @@ function render(preserveLog=false){
  const pageScroll=preserveLog?{top:window.scrollY,left:window.scrollX}:null;
  if(state.route.startsWith('/admin')&&!isAdmin())state.route='/processes';
  renderRail();
- if(state.route==='/login'){$('#root').innerHTML=renderLogin();localizeAll();return;}
+ if(state.route==='/login'){closeLicenses();$('#root').innerHTML=renderLogin();localizeAll();return;}
  const labels={'/processes':'프로세스','/account':'내 계정','/admin':'관리 개요','/admin/users':'사용자','/admin/groups':'그룹','/admin/permissions':'프로세스 권한','/admin/security':'인증·보안','/admin/audit':'감사 기록'};
  const user=current();
- $('#root').innerHTML=`<div class="mobile-mask" data-act="close-menu"></div><div class="shell"><aside class="sidebar" aria-label="주 메뉴"><div class="mobile-menu-close">${ib('메뉴 닫기','close-menu','x')}</div>${brand()}<nav><div class="nav-group"><span class="nav-label">WORKSPACE</span>${nav('/processes','프로세스','terminal')}${user?nav('/account','내 계정','user'):''}</div>${isAdmin()?`<div class="nav-group"><span class="nav-label">ADMINISTRATION</span>${nav('/admin','관리 개요','grid')}${nav('/admin/users','사용자','users')}${nav('/admin/groups','그룹','layers')}${nav('/admin/permissions','프로세스 권한','shield')}${nav('/admin/security','인증·보안','key')}${nav('/admin/audit','감사 기록','history')}</div>`:''}</nav><div class="sidebar-footer"><div class="server-name"><span class="dot green"></span>${esc(app.runtime.server)}</div><div class="hint">${state.os==='windows'?'Windows':'Linux'} · 프로세스 관리 서버</div></div></aside><section class="workspace"><header class="topbar">${ib('메뉴 열기','menu','menu','class="menu-toggle"').replace('class="icon-btn"','class="icon-btn menu-toggle"').replace('class="menu-toggle"','')}<div class="breadcrumb">${state.route.startsWith('/admin')?'관리자':'워크스페이스'}${icon('chevron')}<span class="current">${labels[state.route]||'프로세스'}</span></div><div class="spacer"></div>${languageSelect()}<span class="connection ${connection.offline?'disconnected':''}" id="connectionStatus" role="status" aria-live="polite">${connectionMarkup()}</span><button class="user-button" data-act="${user?'account':'login'}"><div class="avatar">${user?esc(userIdentity(user).slice(0,2).toUpperCase()):'—'}</div><span><strong>${user?esc(user.name):'비로그인'}</strong><small>${user?roles[user.role].label:'공개 상태만 조회'}</small></span></button>${ib(user?'로그아웃':'로그인',user?'logout':'login','logout')}</header><main class="page ${state.route==='/processes'?'process-page':''}" id="mainContent">${view()}</main></section></div>`;
+ if(!user)closeLicenses();
+ $('#root').innerHTML=`<div class="mobile-mask" data-act="close-menu"></div><div class="shell"><aside class="sidebar" aria-label="주 메뉴"><div class="mobile-menu-close">${ib('메뉴 닫기','close-menu','x')}</div>${brand()}<nav><div class="nav-group"><span class="nav-label">WORKSPACE</span>${nav('/processes','프로세스','terminal')}${user?nav('/account','내 계정','user'):''}</div>${isAdmin()?`<div class="nav-group"><span class="nav-label">ADMINISTRATION</span>${nav('/admin','관리 개요','grid')}${nav('/admin/users','사용자','users')}${nav('/admin/groups','그룹','layers')}${nav('/admin/permissions','프로세스 권한','shield')}${nav('/admin/security','인증·보안','key')}${nav('/admin/audit','감사 기록','history')}</div>`:''}</nav><div class="sidebar-footer"><div class="server-name"><span class="dot green"></span>${esc(app.runtime.server)}</div><div class="hint">${state.os==='windows'?'Windows':'Linux'} · 프로세스 관리 서버</div>${user?`<button type="button" class="lic-link" data-act="licenses">${icon('list')}오픈소스 라이선스</button>`:''}</div></aside><section class="workspace"><header class="topbar">${ib('메뉴 열기','menu','menu','class="menu-toggle"').replace('class="icon-btn"','class="icon-btn menu-toggle"').replace('class="menu-toggle"','')}<div class="breadcrumb">${state.route.startsWith('/admin')?'관리자':'워크스페이스'}${icon('chevron')}<span class="current">${labels[state.route]||'프로세스'}</span></div><div class="spacer"></div>${languageSelect()}<span class="connection ${connection.offline?'disconnected':''}" id="connectionStatus" role="status" aria-live="polite">${connectionMarkup()}</span><button class="user-button" data-act="${user?'account':'login'}"><div class="avatar">${user?esc(userIdentity(user).slice(0,2).toUpperCase()):'—'}</div><span><strong>${user?esc(user.name):'비로그인'}</strong><small>${user?roles[user.role].label:'공개 상태만 조회'}</small></span></button>${ib(user?'로그아웃':'로그인',user?'logout':'login','logout')}</header><main class="page ${state.route==='/processes'?'process-page':''}" id="mainContent">${view()}</main></section></div>`;
  if(existingLog&&state.route==='/processes'){
   const replacement=$('#root .log-panel');
   if(replacement&&replacement.dataset.processId===existingLog.dataset.processId){
@@ -1117,6 +1132,27 @@ function openAuthHelp(tokenForm=false){
  if(!dlg.open)dlg.showModal();localizeAll();localizeAll();
  (tokenForm?dlg.querySelector('#setupToken'):dlg.querySelector('[data-act="auth-help-close"]'))?.focus();
 }
+let licenseEntries=null,licenseSelected=0;
+function licenseItems(){return licenseEntries.map((e,i)=>`<button type="button" class="lic-item ${i===licenseSelected?'active':''}" data-act="license-select" data-index="${i}" aria-pressed="${i===licenseSelected}"><strong>${esc(e.name)}</strong><small>${e.version?`<span>${esc(e.version)}</span>`:''}<span>${esc(e.license)}</span></small></button>`).join('');}
+function licenseText(){return (licenseEntries[licenseSelected]?.files||[]).map(f=>`<h3>${esc(f.name)}</h3><pre>${esc(f.text)}</pre>`).join('');}
+function licenseBrowser(){return `<div class="lic" translate="no"><div class="lic-list">${licenseEntries?licenseItems():''}</div><div class="lic-text" tabindex="0" role="region" aria-labelledby="licensesTitle">${licenseEntries?licenseText():''}</div></div>`;}
+async function openLicenses(){
+ const dlg=$('#licensesDialog');if(dlg.open)return;
+ licenseSelected=0;
+ dlg.innerHTML=`<div class="dialog-layout"><header class="dialog-head"><h2 id="licensesTitle">오픈소스 라이선스</h2>${ib('닫기','licenses-close','x')}</header><div class="dialog-body">${licenseBrowser()}</div><footer class="dialog-foot"><a class="btn" href="/licenses?download=1" download="THIRD_PARTY_NOTICES.txt">${icon('download')}전체 내려받기</a>${button('닫기','licenses-close','primary')}</footer></div>`;
+ dlg.showModal();localizeAll();
+ if(licenseEntries)return;
+ // The dialog can be closed and reopened while the first request is pending.
+ const body=dlg.querySelector('.dialog-body');
+ try{licenseEntries=(await request('/licenses')).entries;body.innerHTML=licenseBrowser();}
+ catch{body.innerHTML='<div class="modal-error" role="alert">라이선스를 불러오지 못했습니다.</div>';localizeAll();}
+}
+function selectLicense(index){
+ licenseSelected=index;
+ $$('#licensesDialog .lic-item').forEach((el,i)=>{el.classList.toggle('active',i===index);el.setAttribute('aria-pressed',String(i===index));});
+ const view=$('#licensesDialog .lic-text');view.innerHTML=licenseText();view.scrollTop=0;
+}
+function closeLicenses(){const dlg=$('#licensesDialog');if(dlg.open)dlg.close();}
 function setupPage(){
  const isOS=app.setupMode==='os',win=state.os==='windows',secure=app.runtime.secure,available=app.runtime.os_admin_setup_available;
  const cli=setupCommandText('admin init');
@@ -1515,6 +1551,9 @@ document.addEventListener('click',async e=>{
  case 'logout':await request('/auth/logout',{});app.csrf='';state.actor=null;state.policyDirty=false;state.policyDraft=null;state.checked=[];await loadIdentity();navigate('/login',true);break;
  case 'auth-help':openAuthHelp();break;
  case 'auth-help-close':$('#authHelpDialog').close();break;
+ case 'licenses':await openLicenses();break;
+ case 'licenses-close':closeLicenses();break;
+ case 'license-select':selectLicense(Number(b.dataset.index));break;
  case 'setup-token-form':openAuthHelp(true);break;
  case 'setup-mode':app.setupMode=b.dataset.mode;render();break;
  case 'setup-refresh':await loadIdentity();render();break;
@@ -1643,6 +1682,8 @@ document.addEventListener('submit',async e=>{
  finally{f.dataset.busy='0';buttons.forEach(b=>b.disabled=false);}
 });
 $('#authHelpDialog').addEventListener('click',e=>{if(e.target.id==='authHelpDialog')e.target.close();});
+// A background render may have replaced the button that opened the dialog.
+$('#licensesDialog').addEventListener('close',()=>$('#root [data-act="licenses"]')?.focus({preventScroll:true}));
 $('#modal').addEventListener('cancel',e=>{e.preventDefault();closeModal();});
 $('#confirm').addEventListener('cancel',()=>confirmCallback=null);
 $('#reauthDialog').addEventListener('cancel',()=>{reauthResolve?.reject(new Error('재인증을 취소했습니다.'));reauthResolve=null;});

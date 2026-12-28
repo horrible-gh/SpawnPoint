@@ -1,0 +1,25 @@
+name: Verify third-party notices
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Notices match the linked modules
+        run: go run ./tools/notices -check
+      - name: Built executables contain the notices
+        run: go test -count=1 -tags crossbuild -run '^TestBuiltBinaryNotices$' -v ./tools/notices

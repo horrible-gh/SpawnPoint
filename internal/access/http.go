@@ -131,6 +131,10 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		m.me(w, r, p)
 		return
 	}
+	if route == "/licenses" {
+		m.licenses(w, r, p)
+		return
+	}
 	if mutating && !csrfOK(r, p) {
 		fail(w, 403, "로그인과 유효한 CSRF 토큰이 필요합니다")
 		return
