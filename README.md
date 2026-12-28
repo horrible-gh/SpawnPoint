@@ -493,6 +493,10 @@ The issuer performs duplicate lookup, atomic daily-sequence allocation,
 cryptographic random-tail generation, collision retry and persistence against the
 same SQLite database as the runner.
 
+## License
+
+SpawnPoint is available under the [MIT License](LICENSE).
+
 ## Third-party notices
 
 `spawnpoint licenses` prints the copyright and license notices of the third-party
